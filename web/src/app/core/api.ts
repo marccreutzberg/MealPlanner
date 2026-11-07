@@ -2,8 +2,16 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
-  BoughtPage, CurrentUser, ItemUpdate, ListItem, MealPlan, MealPlanToList, NewItem, OfferSearch, Period, ShoppingList, StapleSuggestion, Suggestion, Trip, TripPage,
+  BasketAdded, BasketChecklist, BasketChoice, BoughtPage, CurrentUser, ItemUpdate, ListItem, MealPlan, MealSettings, NewItem,
+  OfferSearch, Period, Recipe, RecipeCard, ShoppingList, StapleSuggestion, Suggestion, Trip, TripPage, WeekProposal,
 } from './models';
+
+/** Where dishes go in the basket from: a meal plan week or one recipe. */
+export type BasketSource = { week: string } | { recipeId: number };
+
+function basketUrl(source: BasketSource): string {
+  return 'week' in source ? `/api/meal-plans/${source.week}` : `/api/recipes/${source.recipeId}`;
+}
 
 /** Typed access to the MealPlanner API. Same origin, so the auth cookie goes along by itself. */
 @Injectable({ providedIn: 'root' })
@@ -114,8 +122,54 @@ export class Api {
     return firstValueFrom(this.http.get<MealPlan>(`/api/meal-plans/${week}`));
   }
 
-  mealPlanToList(week: string) {
-    return firstValueFrom(this.http.post<MealPlanToList>(`/api/meal-plans/${week}/to-shopping-list`, { force: false }));
+  /** Sets dishes for days; a day with recipeId null is cleared. */
+  saveMealPlan(week: string, days: { date: string; recipeId: number | null }[]) {
+    return firstValueFrom(this.http.put<MealPlan>(`/api/meal-plans/${week}`, { days }));
+  }
+
+  suggestWeek(week: string) {
+    return firstValueFrom(this.http.get<WeekProposal>(`/api/meal-plans/${week}/suggestion`));
+  }
+
+  recipes() {
+    return firstValueFrom(this.http.get<RecipeCard[]>('/api/recipes'));
+  }
+
+  recipe(id: number) {
+    return firstValueFrom(this.http.get<Recipe>(`/api/recipes/${id}`));
+  }
+
+  deleteRecipe(id: number) {
+    return firstValueFrom(this.http.delete<void>(`/api/recipes/${id}`));
+  }
+
+  /** The checklist for a week's dishes not on the list yet, or for one dish. */
+  basketChecklist(source: BasketSource) {
+    return firstValueFrom(this.http.get<BasketChecklist>(`${basketUrl(source)}/checklist`));
+  }
+
+  addToBasket(source: BasketSource, lines: BasketChoice[]) {
+    return firstValueFrom(this.http.post<BasketAdded>(`${basketUrl(source)}/to-shopping-list`, { force: false, lines }));
+  }
+
+  mealSettings() {
+    return firstValueFrom(this.http.get<MealSettings>('/api/meal-settings'));
+  }
+
+  saveMealSettings(settings: Partial<Pick<MealSettings, 'template' | 'repeatAfterDays' | 'breadDay'>>) {
+    return firstValueFrom(this.http.put<MealSettings>('/api/meal-settings', settings));
+  }
+
+  pantry() {
+    return firstValueFrom(this.http.get<string[]>('/api/pantry'));
+  }
+
+  addPantry(name: string) {
+    return firstValueFrom(this.http.put<string[]>('/api/pantry', { name }));
+  }
+
+  removePantry(name: string) {
+    return firstValueFrom(this.http.delete<string[]>('/api/pantry', { params: { name } }));
   }
 
   searchOffers(text: string, store: string | null, period: Period, limit = 60) {

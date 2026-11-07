@@ -192,6 +192,7 @@ export interface Recipe {
   servings: number;
   totalMinutes: number;
   isChildFriendly: boolean;
+  isBreadDay: boolean;
   method: string | null;
   ingredients: RecipeIngredient[];
 }
@@ -206,13 +207,87 @@ export interface MealPlan {
   weekStart: string;
   weekEnd: string;
   days: MealPlanDay[];
+  /** The household's usual week, Monday to Sunday: B (rugbrød), 1, 2 or - ("B121--2"). */
+  template: string;
 }
 
-export interface MealPlanToList {
+/** A recipe line's best offer in the coming week. */
+export interface RecipeOffer {
+  text: string;
+  isMain: boolean;
+  offerId: number;
+  store: string;
+  heading: string;
+  price: number;
+  appLabel: string | null;
+  saving: number;
+  lastValidDay: string;
+}
+
+/** A dish in the recipe collection. */
+export interface RecipeCard {
+  id: number;
+  name: string;
+  totalMinutes: number;
+  isChildFriendly: boolean;
+  isBreadDay: boolean;
+  mainIngredients: string[];
+  lastEaten: string | null;
+  plannedOn: string | null;
+  saving: number;
+  offers: RecipeOffer[];
+}
+
+export type WeekSlot = 'None' | 'BreadDay' | 'Dish1' | 'Dish2';
+
+export interface WeekProposal {
   weekStart: string;
+  days: { date: string; slot: WeekSlot; recipeId: number | null; recipe: string | null }[];
+  dish1: RecipeCard | null;
+  dish2: RecipeCard | null;
+  breadDay: RecipeCard | null;
+  alternatives: RecipeCard[];
+  repeatRuleRelaxed: boolean;
+}
+
+export interface ChecklistLine {
+  key: string;
+  name: string;
+  quantity: string | null;
+  recipes: string[];
+  uses: number;
+  basic: string | null;
+  onList: boolean;
+  onListQuantity: string | null;
+  checked: boolean;
+}
+
+export interface BasketChecklist {
+  weekStart: string | null;
+  recipeId: number | null;
+  recipes: string[];
+  lines: ChecklistLine[];
+  skippedDays: number;
+}
+
+export interface BasketChoice {
+  key: string;
+  quantity?: string | null;
+}
+
+export interface BasketAdded {
+  weekStart: string | null;
   recipes: string[];
   items: { name: string; quantity: string | null; recipes: string[] }[];
   skippedDays: number;
+  skippedBasics: string[];
+}
+
+export interface MealSettings {
+  template: string;
+  repeatAfterDays: number;
+  breadDayRecipeId: number;
+  breadDay: { text: string; quantity: string | null }[];
 }
 
 export interface TripStoreOption {

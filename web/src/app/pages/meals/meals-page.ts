@@ -1,97 +1,135 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Api } from '../../core/api';
+import { Api, BasketSource } from '../../core/api';
+import { formatRounded } from '../../core/format';
 import { ListStore } from '../../core/list-store';
-import { MealPlan, MealPlanDay } from '../../core/models';
+import { BasketAdded, MealPlan, RecipeCard } from '../../core/models';
 import { TranslatePipe, translate } from '../../i18n/t.pipe';
+import { ChecklistSheet } from './checklist-sheet';
+import { DaySheet } from './day-sheet';
+import { addDays, ago, dateLabel, dayName, isoWeek, parseDay, shortDay, slotCodes, toIso } from './meal-format';
+import { RecipeSheet } from './recipe-sheet';
+import { SettingsSheet } from './settings-sheet';
+import { SuggestSheet } from './suggest-sheet';
 
-const weekday = new Intl.DateTimeFormat('da-DK', { weekday: 'long' });
+type Tab = 'week' | 'recipes';
+type Sort = 'saving' | 'rested' | 'name';
+
 const dayMonth = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short' });
 
-function toIso(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function parse(day: string): Date {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** ISO 8601 week number, as Danish calendars show it. */
-function isoWeek(day: string): number {
-  const date = parse(day);
-  date.setDate(date.getDate() + 3 - ((date.getDay() + 6) % 7));
-  const firstThursday = new Date(date.getFullYear(), 0, 4);
-  return 1 + Math.round(((date.getTime() - firstThursday.getTime()) / 86_400_000 - 3 + ((firstThursday.getDay() + 6) % 7)) / 7);
-}
-
-/** The week's dinners (spec 5.4). Claude plans them; here the family reads them and puts them on the list. */
+/**
+ * Madplan: the week (two dishes on their usual days plus the rye bread day, suggested from the family's own recipes or
+ * chosen per day) and the recipe collection (when each dish was last eaten and what it saves now). Dishes go in the
+ * basket through a checklist, so basics they always have stay off the list.
+ */
 @Component({
   selector: 'app-meals-page',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, ChecklistSheet, DaySheet, RecipeSheet, SettingsSheet, SuggestSheet],
   host: { class: 'page' },
   template: `
     <header class="app-bar">
-      <h1>{{ 'meals.title' | t }}</h1>
-      <div class="week">
-        <button type="button" (click)="move(-7)" [attr.aria-label]="'meals.previous' | t">‹</button>
-        <span>
-          <strong>{{ 'meals.week' | t: { number: weekNumber() } }}</strong>
-          <span class="range">{{ range() }}</span>
-        </span>
-        <button type="button" (click)="move(7)" [attr.aria-label]="'meals.next' | t">›</button>
+      <div class="title">
+        <h1>{{ 'meals.title' | t }}</h1>
+        <button type="button" class="settings" (click)="settingsOpen.set(true)">{{ 'meals.settings' | t }}</button>
       </div>
+      <div class="chips" role="tablist">
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'week'" (click)="tab.set('week')">{{ 'meals.tabWeek' | t }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'recipes'" (click)="tab.set('recipes')">{{ 'meals.tabRecipes' | t }}</button>
+      </div>
+      @if (tab() === 'week') {
+        <div class="week">
+          <button type="button" (click)="move(-7)" [attr.aria-label]="'meals.previous' | t">‹</button>
+          <span>
+            <strong>{{ 'meals.week' | t: { number: weekNumber() } }}</strong>
+            <span class="range">{{ range() }}</span>
+          </span>
+          <button type="button" (click)="move(7)" [attr.aria-label]="'meals.next' | t">›</button>
+        </div>
+      } @else {
+        <input class="search" type="search" [placeholder]="'meals.search' | t" [attr.aria-label]="'meals.search' | t"
+               [value]="query()" (input)="query.set($any($event.target).value)" />
+        <div class="chips">
+          <button type="button" [attr.aria-pressed]="sort() === 'saving'" (click)="sort.set('saving')">{{ 'meals.sortSaving' | t }}</button>
+          <button type="button" [attr.aria-pressed]="sort() === 'rested'" (click)="sort.set('rested')">{{ 'meals.sortRested' | t }}</button>
+          <button type="button" [attr.aria-pressed]="sort() === 'name'" (click)="sort.set('name')">{{ 'meals.sortName' | t }}</button>
+          <button type="button" [attr.aria-pressed]="childOnly()" (click)="childOnly.set(!childOnly())">{{ 'meals.childOnly' | t }}</button>
+          <button type="button" [attr.aria-pressed]="quickOnly()" (click)="quickOnly.set(!quickOnly())">{{ 'meals.quickOnly' | t }}</button>
+        </div>
+      }
     </header>
 
     <main>
-      @if (plan(); as p) {
-        @if (hasDishes()) {
-          <ol>
-            @for (day of p.days; track day.date) {
+      @if (tab() === 'week') {
+        @if (plan(); as p) {
+          <ol class="days">
+            @for (day of p.days; track day.date; let i = $index) {
               <li [class.today]="day.date === today">
-                <span class="day">{{ dayName(day) }} <span class="date">{{ dateLabel(day) }}</span></span>
+                <span class="day">{{ dayName(day.date) }}
+                  <span class="date">{{ dateLabel(day.date) }}</span>
+                  @if (slotLabel(p, i); as slot) { <span class="slot">{{ slot }}</span> }
+                </span>
                 @if (day.recipe; as recipe) {
-                  <details>
-                    <summary>
-                      <span class="dish">{{ recipe.name }}</span>
-                      <span class="facts">
-                        <span>{{ 'meals.minutes' | t: { count: recipe.totalMinutes } }}</span>
-                        <span>{{ 'meals.servings' | t: { count: recipe.servings } }}</span>
-                        @if (recipe.isChildFriendly) { <span>{{ 'meals.childFriendly' | t }}</span> }
-                        @if (day.onShoppingList) { <span class="on-list">{{ 'meals.onList' | t }}</span> }
-                      </span>
-                    </summary>
-                    <h3>{{ 'meals.ingredients' | t }}</h3>
-                    <ul>
-                      @for (ingredient of recipe.ingredients; track $index) {
-                        <li [class.main]="ingredient.isMain">
-                          @if (ingredient.quantity) { <span class="quantity">{{ ingredient.quantity }}</span> }
-                          {{ ingredient.text }}
-                          @if (ingredient.isMain) { <span class="visually-hidden">({{ 'meals.main' | t }})</span> }
-                        </li>
-                      }
-                    </ul>
-                    @if (recipe.method) {
-                      <h3>{{ 'meals.method' | t }}</h3>
-                      <p class="method">{{ recipe.method }}</p>
-                    }
-                  </details>
+                  <button type="button" class="dish" (click)="openRecipe(recipe.id)">
+                    <span class="name">{{ recipe.name }}</span>
+                    <span class="facts">
+                      @if (!recipe.isBreadDay) { <span>{{ 'meals.minutes' | t: { count: recipe.totalMinutes } }}</span> }
+                      @if (savingOf(recipe.id); as saving) { <span class="saving">{{ 'meals.saving' | t: { amount: saving } }}</span> }
+                      @if (day.onShoppingList) { <span class="on-list">{{ 'meals.onList' | t }}</span> }
+                    </span>
+                  </button>
                 } @else {
                   <span class="none">{{ 'meals.noDish' | t }}</span>
                 }
+                <button type="button" class="change" (click)="dayToPick.set(day.date)"
+                        [attr.aria-label]="dayName(day.date)">{{ day.recipe ? '✎' : '+' }}</button>
               </li>
             }
           </ol>
+          @if (!hasDishes()) { <p class="note">{{ 'meals.empty' | t }}</p> }
           <div class="actions">
-            <button class="button" type="button" [disabled]="allOnList() || busy()" (click)="toList()">{{ 'meals.toList' | t }}</button>
+            <button class="button quiet" type="button" (click)="suggestFor.set(p.weekStart)">{{ 'meals.suggest' | t }}</button>
+            <button class="button" type="button" [disabled]="!hasDishes() || allOnList()" (click)="basket.set({ week: p.weekStart })">
+              {{ 'meals.toBasket' | t }}
+            </button>
           </div>
-        } @else {
-          <p class="note">{{ 'meals.empty' | t }}</p>
         }
-        <p class="note" role="status">{{ status() }}</p>
+      } @else {
+        @if (shown().length) {
+          <ul class="recipes">
+            @for (card of shown(); track card.id) {
+              <li>
+                <button type="button" (click)="recipeCard.set(card)">
+                  <span class="name">{{ card.name }}</span>
+                  <span class="facts">
+                    @if (card.saving > 0) { <span class="saving">{{ 'meals.saving' | t: { amount: rounded(card.saving) } }}</span> }
+                    @if (card.isBreadDay) {
+                      <span>{{ 'meals.breadDay' | t }}</span>
+                    } @else {
+                      <span>{{ card.lastEaten ? ('meals.lastEaten' | t: { when: ago(card.lastEaten) }) : ('meals.never' | t) }}</span>
+                      <span>{{ 'meals.minutes' | t: { count: card.totalMinutes } }}</span>
+                    }
+                    @if (card.plannedOn) { <span class="on-list">{{ 'meals.planned' | t: { day: shortDay(card.plannedOn) } }}</span> }
+                  </span>
+                  @if (card.offers.length) {
+                    <span class="offers">{{ offerLine(card) }}</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        } @else if (recipes()) {
+          <p class="note">{{ (recipes()!.length ? 'meals.noMatch' : 'meals.emptyRecipes') | t }}</p>
+        }
       }
+      <p class="note" role="status">{{ status() }}</p>
     </main>
+
+    <app-day-sheet [day]="dayToPick()" [recipes]="recipes() ?? []" [currentId]="currentRecipeOn(dayToPick())"
+                   (picked)="setDay($event)" (closed)="dayToPick.set(null)" />
+    <app-suggest-sheet [week]="suggestFor()" (saved)="planSaved($event)" (closed)="suggestFor.set(null)" />
+    <app-checklist-sheet [source]="basket()" (done)="added($event)" (closed)="basket.set(null)" />
+    <app-recipe-sheet [card]="recipeCard()" [weekStart]="plan()?.weekStart ?? week()" (basket)="basketFromRecipe($event)"
+                      (putOnDay)="putOnDay($event)" (deleted)="recipeDeleted()" (closed)="recipeCard.set(null)" />
+    <app-settings-sheet [open]="settingsOpen()" (saved)="templateSaved($event)" (closed)="settingsOpen.set(false)" />
   `,
   styleUrl: './meals-page.scss',
 })
@@ -100,57 +138,155 @@ export class MealsPage implements OnInit {
   private readonly list = inject(ListStore);
 
   protected readonly today = toIso(new Date());
+  protected readonly tab = signal<Tab>('week');
   protected readonly week = signal(this.today);
   protected readonly plan = signal<MealPlan | null>(null);
+  protected readonly recipes = signal<RecipeCard[] | null>(null);
   protected readonly status = signal('');
-  protected readonly busy = signal(false);
+
+  protected readonly dayToPick = signal<string | null>(null);
+  protected readonly suggestFor = signal<string | null>(null);
+  protected readonly basket = signal<BasketSource | null>(null);
+  protected readonly recipeCard = signal<RecipeCard | null>(null);
+  protected readonly settingsOpen = signal(false);
+
+  protected readonly query = signal('');
+  protected readonly sort = signal<Sort>('saving');
+  protected readonly childOnly = signal(false);
+  protected readonly quickOnly = signal(false);
+
+  protected readonly dayName = dayName;
+  protected readonly dateLabel = dateLabel;
+  protected readonly shortDay = shortDay;
+  protected readonly ago = ago;
 
   protected readonly hasDishes = computed(() => this.plan()?.days.some(d => d.recipe) ?? false);
   protected readonly allOnList = computed(() => this.plan()?.days.filter(d => d.recipe).every(d => d.onShoppingList) ?? true);
   protected readonly weekNumber = computed(() => isoWeek(this.plan()?.weekStart ?? this.week()));
   protected readonly range = computed(() => {
     const p = this.plan();
-    return p ? `${dayMonth.format(parse(p.weekStart))} – ${dayMonth.format(parse(p.weekEnd))}` : '';
+    return p ? `${dayMonth.format(parseDay(p.weekStart))} – ${dayMonth.format(parseDay(p.weekEnd))}` : '';
+  });
+
+  /** The collection after search, filters and sort. */
+  protected readonly shown = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const rested = (c: RecipeCard) => c.lastEaten ?? '0000-00-00';
+    return (this.recipes() ?? [])
+      .filter(c => !query || c.name.toLowerCase().includes(query) || c.mainIngredients.some(m => m.toLowerCase().includes(query)))
+      .filter(c => !this.childOnly() || c.isChildFriendly)
+      .filter(c => !this.quickOnly() || c.totalMinutes <= 30)
+      .sort((a, b) => {
+        if (this.sort() === 'saving') return b.saving - a.saving || rested(a).localeCompare(rested(b));
+        if (this.sort() === 'rested') return Number(a.isBreadDay) - Number(b.isBreadDay) || rested(a).localeCompare(rested(b));
+        return a.name.localeCompare(b.name, 'da');
+      });
   });
 
   ngOnInit(): void {
     void this.load();
+    void this.loadRecipes();
   }
 
-  protected dayName(day: MealPlanDay): string {
-    const name = weekday.format(parse(day.date));
-    return name.charAt(0).toUpperCase() + name.slice(1);
+  protected slotLabel(plan: MealPlan, index: number): string {
+    const code = plan.template[index] as keyof typeof slotCodes | undefined;
+    return code && code !== '-' ? translate(`meals.slot.${slotCodes[code]}`) : '';
   }
 
-  protected dateLabel(day: MealPlanDay): string {
-    return dayMonth.format(parse(day.date));
+  /** "Spar ca. 24 kr." on the week's dishes, from the collection. */
+  protected savingOf(recipeId: number): string | null {
+    const saving = this.recipes()?.find(c => c.id === recipeId)?.saving ?? 0;
+    return saving > 0 ? formatRounded(saving) : null;
+  }
+
+  protected rounded(amount: number): string {
+    return formatRounded(amount);
+  }
+
+  /** "hakket oksekød (Lidl), revet ost (Kvickly) …": the dish's offers in one line. */
+  protected offerLine(card: RecipeCard): string {
+    return card.offers.slice(0, 3).map(o => `${o.text} (${o.store})`).join(', ') + (card.offers.length > 3 ? ' …' : '');
+  }
+
+  protected currentRecipeOn(day: string | null): number | null {
+    return this.plan()?.days.find(d => d.date === day)?.recipe?.id ?? null;
+  }
+
+  protected openRecipe(id: number): void {
+    const card = this.recipes()?.find(c => c.id === id);
+    if (card) this.recipeCard.set(card);
   }
 
   protected move(days: number): void {
-    const date = parse(this.plan()?.weekStart ?? this.week());
-    date.setDate(date.getDate() + days);
-    this.week.set(toIso(date));
+    this.week.set(addDays(this.plan()?.weekStart ?? this.week(), days));
     this.status.set('');
     void this.load();
   }
 
-  protected async toList(): Promise<void> {
-    this.busy.set(true);
+  protected async setDay(recipeId: number | null): Promise<void> {
+    const day = this.dayToPick();
+    this.dayToPick.set(null);
+    if (day) await this.save(day, [{ date: day, recipeId }]);
+  }
+
+  protected async putOnDay(choice: { date: string; recipeId: number }): Promise<void> {
+    this.recipeCard.set(null);
+    this.tab.set('week');
+    await this.save(choice.date, [choice]);
+  }
+
+  protected planSaved(plan: MealPlan): void {
+    this.suggestFor.set(null);
+    this.plan.set(plan);
+    void this.loadRecipes();
+  }
+
+  protected basketFromRecipe(recipeId: number): void {
+    this.recipeCard.set(null);
+    this.basket.set({ recipeId });
+  }
+
+  protected added(result: BasketAdded): void {
+    this.basket.set(null);
+    this.status.set(translate('meals.added', { count: result.items.length }));
+    void this.list.reload();
+    void this.load();
+    void this.loadRecipes();
+  }
+
+  protected recipeDeleted(): void {
+    this.recipeCard.set(null);
+    void this.load();
+    void this.loadRecipes();
+  }
+
+  protected templateSaved(template: string): void {
+    const plan = this.plan();
+    if (plan) this.plan.set({ ...plan, template });
+    void this.loadRecipes();
+  }
+
+  private async save(day: string, days: { date: string; recipeId: number | null }[]): Promise<void> {
     try {
-      const result = await this.api.mealPlanToList(this.week());
-      this.status.set(translate('meals.added', { count: result.items.length }));
-      void this.list.reload();
-      await this.load();
-    } catch (e) {
-      this.status.set(translate(e instanceof HttpErrorResponse && e.status === 400 ? 'meals.alreadyOnList' : 'errors.generic'));
-    } finally {
-      this.busy.set(false);
+      this.week.set(day);
+      this.plan.set(await this.api.saveMealPlan(day, days));
+      void this.loadRecipes();
+    } catch {
+      this.status.set(translate('errors.generic'));
     }
   }
 
   private async load(): Promise<void> {
     try {
       this.plan.set(await this.api.mealPlan(this.week()));
+    } catch {
+      this.status.set(translate('errors.generic'));
+    }
+  }
+
+  private async loadRecipes(): Promise<void> {
+    try {
+      this.recipes.set(await this.api.recipes());
     } catch {
       this.status.set(translate('errors.generic'));
     }
