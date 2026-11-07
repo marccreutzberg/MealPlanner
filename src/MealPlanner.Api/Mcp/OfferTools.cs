@@ -60,6 +60,24 @@ public sealed class OfferTools(IHttpContextAccessor http)
         return Unwrap(result);
     }
 
+    [McpServerTool(Name = "add_ingredient", Title = "Add an ingredient", Destructive = false, Idempotent = true)]
+    [Description("Adds an ingredient that is not on offer right now (e.g. 'Kogt skinke', 'Icebergsalat'), so recipe " +
+                 "lines and future offers match it; or adds keywords and exclusions to an ingredient that exists. " +
+                 "Keywords are Danish words that mean it in offer headings and recipes ('iceberg', 'icebergsalat'); a " +
+                 "keyword also matches as the last part of a compound word, so add exclusions for words that are " +
+                 "something else ('skinke' to keep 'skinkeculotte' off beef culotte). Afterwards offers and the " +
+                 "household's recipe lines without an ingredient are matched again; the result says how many. Use " +
+                 "map_offer instead when an offer is mapped wrong.")]
+    public async Task<AddIngredient.Response> AddIngredientAsync(
+        AddIngredient.Handler handler,
+        [Description("Ingredient name in Danish, e.g. 'Kogt skinke'.")] string name,
+        [Description("Danish category name: Frugt og grønt, Kød, fisk og fjerkræ, Mejeri, Kolonial, ... (an error lists them all).")] string category,
+        [Description("Extra keywords; the name is always one.")] List<string>? keywords = null,
+        [Description("Words that rule the ingredient out.")] List<string>? exclusions = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new AddIngredient.Command(name, category, keywords, exclusions), HouseholdId,
+            cancellationToken));
+
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);

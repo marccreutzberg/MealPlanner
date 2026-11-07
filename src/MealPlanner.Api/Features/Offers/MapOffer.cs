@@ -57,6 +57,8 @@ public static class MapOffer
 
             await db.SaveChangesAsync(ct);
             var rematch = keywordSaved is null ? null : await OfferRematcher.RematchAllAsync(db, ct);
+            // A new ingredient ("Tun") may be what a saved recipe's line was missing.
+            if (created.Count > 0 || keywordSaved is not null) await RecipeRelinker.RelinkAsync(db, householdId, ct);
 
             return new Response(offer.Id, offer.Heading, [.. ingredients.Select(i => i.Name)], keywordSaved,
                 [.. created.Select(i => i.Name)], rematch?.Changed ?? 0);
