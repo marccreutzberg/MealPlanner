@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Matching;
+using MealPlanner.Api.Common.Stores;
 using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,10 +16,17 @@ public sealed partial class OfferLookup
     public sealed record CurrentOffer(
         int Id, int StoreId, string StoreName, string Heading, string? Description, decimal Price, decimal? PrePrice,
         bool IsEverydayPrice, bool RequiresAppOrMembership, DateOnly LastValidDay, List<int> IngredientIds,
-        decimal? AppPrice = null)
+        decimal? AppPrice = null, int BuyCount = 1)
     {
-        /// <summary>What the household pays: the app price when there is one (they use the apps).</summary>
-        public decimal EffectivePrice => AppPrice ?? Price;
+        /// <summary>
+        /// What the household pays for one piece: the app price when there is one (they use the apps), and 7,50 for
+        /// "2 for 15".
+        /// </summary>
+        public decimal EffectivePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
+
+        /// <summary>For the planner and the savings.</summary>
+        public StoreSelector.Offer ToPlannerOffer() =>
+            new(Id, StoreId, Heading, Price, PrePrice, IsEverydayPrice, LastValidDay, AppPrice, AppLabel, BuyCount);
 
         /// <summary>"Lidl Plus", "Netto+" or "medlemspris" when <see cref="EffectivePrice"/> is an app price.</summary>
         public string? AppLabel => AppPrice is null ? null : AppPrices.Label(StoreName);
@@ -57,14 +65,14 @@ public sealed partial class OfferLookup
             .Select(o => new
             {
                 o.Id, o.StoreId, StoreName = o.Store.Name, o.Heading, o.Description, o.Price, o.PrePrice,
-                o.IsEverydayPrice, o.RequiresAppOrMembership, o.ValidTo, o.AppPrice,
+                o.IsEverydayPrice, o.RequiresAppOrMembership, o.ValidTo, o.AppPrice, o.BuyCount,
                 IngredientIds = o.Ingredients.Select(i => i.IngredientId).ToList(),
             })
             .ToListAsync(ct);
 
         return new OfferLookup([.. rows.Select(r => new CurrentOffer(r.Id, r.StoreId, r.StoreName, r.Heading, r.Description,
             r.Price, r.PrePrice, r.IsEverydayPrice, r.RequiresAppOrMembership, DanishTime.ToDate(r.ValidTo.AddSeconds(-1)),
-            r.IngredientIds, r.AppPrice))]);
+            r.IngredientIds, r.AppPrice, r.BuyCount))]);
     }
 
     /// <summary>

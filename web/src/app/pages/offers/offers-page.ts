@@ -47,7 +47,15 @@ import { PriceTag } from '../../shared/price-tag';
                 <span class="conditions">
                   @if (period() === 'upcoming') { <span>{{ starts(offer) }}</span> }
                   @if (offer.isEverydayPrice) { <span>{{ 'offers.everyday' | t }}</span> }
+                  @if (offer.buyCount > 1) {
+                    <span>{{ 'offers.buyCount' | t: { count: offer.buyCount, price: price(offer.appPrice ?? offer.price), piece: price(offer.piecePrice) } }}</span>
+                  }
                   @if (offer.prePrice) { <span>{{ 'offers.prePrice' | t: { price: price(offer.prePrice) } }}</span> }
+                  @if (offer.isSmallDiscount) {
+                    <span class="warn">{{ 'offers.smallDiscount' | t: { percent: offer.discountPercent } }}</span>
+                  } @else if (offer.discountPercent) {
+                    <span>{{ 'offers.discount' | t: { percent: offer.discountPercent } }}</span>
+                  }
                   @if (offer.requiresAppOrMembership) { <span class="warn">{{ 'offers.requiresApp' | t }}</span> }
                   @if (offer.appPrice !== null && offer.appPrice < offer.price) {
                     <span>{{ 'offers.withoutApp' | t: { price: price(offer.price) } }}</span>

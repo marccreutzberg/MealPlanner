@@ -20,6 +20,8 @@ export interface OfferBadge {
   priceWithoutApp?: number | null;
   /** "Lidl Plus", "Netto+" or "medlemspris" when price needs the app or membership. */
   appLabel?: string | null;
+  /** 2 for "2 for 15"; price is then one piece's price. */
+  buyCount?: number;
 }
 
 export interface StoreFlag {
@@ -132,6 +134,14 @@ export interface Offer {
   ingredients: string[];
   /** The price with the chain's app or membership; null when there is none. */
   appPrice: number | null;
+  /** How many pieces price buys: 2 for "2 for 15". */
+  buyCount: number;
+  /** One piece: 7,50 for "2 for 15". */
+  piecePrice: number;
+  /** Discount on one piece when the normal price (prePrice) is known. */
+  discountPercent: number | null;
+  /** Under 10 % off: no real saving. */
+  isSmallDiscount: boolean;
 }
 
 export interface OfferSearch {

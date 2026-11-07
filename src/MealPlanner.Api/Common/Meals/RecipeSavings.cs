@@ -29,12 +29,9 @@ public static class RecipeSavings
             var best = offers.ForItem(line.IngredientId, line.Text, null).FirstOrDefault();
             if (best is null) continue;
             hits.Add(new Hit(line.Text, line.IsMain, best.Id, best.StoreName, best.Heading, best.EffectivePrice, best.AppLabel,
-                decimal.Round(StoreSelector.Saving(ToPlannerOffer(best)), 2), best.LastValidDay));
+                decimal.Round(StoreSelector.Saving(best.ToPlannerOffer()), 2), best.LastValidDay));
         }
         return new Estimate(hits.Sum(h => h.Saving),
             [.. hits.OrderByDescending(h => h.IsMain).ThenByDescending(h => h.Saving)]);
     }
-
-    private static StoreSelector.Offer ToPlannerOffer(OfferLookup.CurrentOffer o) =>
-        new(o.Id, o.StoreId, o.Heading, o.Price, o.PrePrice, o.IsEverydayPrice, o.LastValidDay, o.AppPrice, o.AppLabel);
 }

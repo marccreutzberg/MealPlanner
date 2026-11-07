@@ -71,6 +71,44 @@ public static partial class OfferPricing
         return new(tjekPrice, tjekPrice, true);
     }
 
+    /// <summary>A discount below this share of the normal price is too small to count ("Ta' 2 for 15", 7,95 each).</summary>
+    public const decimal SmallDiscountShare = 0.10m;
+
+    /// <summary>
+    /// How many pieces the price buys: "2 for 15", "Ta' 3 stk. for 50", Kvickly "Stk.-pris 8,00 ved køb af 5 stk."
+    /// and a closing "3 pakker" or "6 flasker". 1 for everything else.
+    /// </summary>
+    /// <remarks>A closing "4 stk." is not one: Kvickly writes the contents of one package that way.</remarks>
+    public static int BuyCount(string text)
+    {
+        foreach (var pattern in new[] { CountForPriceText(), BuyingCountText(), ClosingPackagesText() })
+        {
+            var match = pattern.Match(text);
+            if (match.Success && int.Parse(match.Groups["count"].Value, Invariant) is > 1 and < 25 and var count) return count;
+        }
+        return 1;
+    }
+
+    /// <summary>
+    /// The normal price written in the text: "Normalpris op til 23,95" (Netto, Løvbjerg) or a single Kvickly
+    /// "Før-pris 79,95". Several pre-prices ("Før-pris 134,95 / 129,95") belong to different variants: none is used.
+    /// </summary>
+    public static decimal? NormalPrice(string text)
+    {
+        var normal = NormalPriceText().Match(text);
+        if (normal.Success) return ParseAmount(normal.Groups["price"].Value);
+
+        var before = BeforePriceText().Matches(text);
+        return before.Count == 1 && !before[0].Groups["more"].Success ? ParseAmount(before[0].Groups["price"].Value) : null;
+    }
+
+    public static decimal PerPiece(decimal price, int buyCount) =>
+        buyCount > 1 ? decimal.Round(price / buyCount, 2) : price;
+
+    /// <summary>The share of the normal price saved on one piece; null when the normal price is unknown.</summary>
+    public static decimal? DiscountShare(decimal piecePrice, decimal? normalPrice) =>
+        normalPrice is { } normal and > 0 ? Math.Max(0, (normal - piecePrice) / normal) : null;
+
     /// <summary>"20.53", "14,95", "10,-" -> decimal.</summary>
     public static decimal? ParseAmount(string text)
     {
@@ -111,6 +149,28 @@ public static partial class OfferPricing
 
     [GeneratedRegex(@"^[^\p{L}\d]*-\s*(?<percent>\d+)\s*%")]
     private static partial Regex PercentAfterMarkerText();
+
+    // "2 for 15", "Ta' 2 for 15,00", "3 stk. for 50", "2 for kun 9,95"; not "500 g for 20" (no unit but stk.) and not
+    // "3 for 2" (a price has two digits or decimals).
+    [GeneratedRegex(@"(?<![\d,.])(?<count>\d{1,2})\s*(?:stk\.?\s*)?for\s+(?:kun\s+)?(?:kr\.?\s*)?(?:\d{2}|\d[.,]\d)", RegexOptions.IgnoreCase)]
+    private static partial Regex CountForPriceText();
+
+    // "ved køb af 5 stk.", "v. køb af 2"; not REMA's "ved køb af flere end 6".
+    [GeneratedRegex(@"v(?:ed|\.)\s*køb\s+af\s+(?<count>\d{1,2})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex BuyingCountText();
+
+    // Kvickly ends with what the price buys: "Stk.-pris 0,62. 2 pakker", "6 flasker". Not "18 ruller": the rolls in one pack.
+    [GeneratedRegex(@"(?:^|\.\s+)(?<count>\d{1,2})\s+(?:pakker|bakker|flasker|poser|dåser|æsker)\.?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex ClosingPackagesText();
+
+    // "Normalpris op til 23,95", "Normalpris 599 kr."
+    [GeneratedRegex(@"normal\s*pris\s+(?:op\s+til\s+)?(?:kr\.?\s*)?(?<price>\d+(?:[.,]\d{1,2})?)", RegexOptions.IgnoreCase)]
+    private static partial Regex NormalPriceText();
+
+    // "Før-pris 79,95", "Førpris 79,95"; "more" catches "Før-pris 134,95 / 129,95".
+    [GeneratedRegex(@"før-?\s*pris\s+(?<price>\d+(?:[.,]\d{1,2})?)(?<more>\s*/\s*(?:før-?\s*pris\s+)?\d)?", RegexOptions.IgnoreCase)]
+    private static partial Regex BeforePriceText();
 
     // "Pr. l 8,00", "Pr. liter 60,00", "Pr. kg max. 137,50", "Pr. stk. 12,50".
     [GeneratedRegex(@"pr\.?\s*(?<unit>kg|liter|ltr|l|stk\.?)\s+(?:maks\.?\s+|max\.?\s+)?(?<price>\d+(?:[.,]\d{1,2})?)", RegexOptions.IgnoreCase)]

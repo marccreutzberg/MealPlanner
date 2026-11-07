@@ -83,6 +83,9 @@
     "maxPerCustomer": "Maks. {count} pr. kunde",
     "prePrice": "Før {price}",
     "withoutApp": "Uden app {price}",
+    "buyCount": "{count} for {price} = {piece} pr. stk.",
+    "discount": "Spar {percent} %",
+    "smallDiscount": "Lille rabat: {percent} %",
     "count": "{shown} af {total} tilbud",
     "startsOn": "Fra {day}"
   },
@@ -207,7 +210,8 @@
   "tag": {
     "onlyToday": "kun i dag",
     "untilTomorrow": "til i morgen",
-    "until": "til {day}"
+    "until": "til {day}",
+    "buyCount": "stk. ved {count}"
   },
   "errors": {
     "generic": "Det lykkedes ikke. Prøv igen.",

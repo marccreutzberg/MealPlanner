@@ -35,14 +35,15 @@ public class ShoppingTestNov6Tests
     // ---- A. Parsing the offer texts ----------------------------------------------------------------------------
 
     [Fact]
-    public void A1_rema_price_above_the_limit_is_not_a_pre_price()
+    public void A1_rema_price_above_the_limit_is_the_normal_price()
     {
-        // REMA offer 3: Tjek's pre_price is the price for more than six bottles, not a former price.
+        // REMA offer 3: Tjek's pre_price is the price for more than six bottles. It is no former price, but it is what
+        // REMA charges normally, so it is the normal price the saving is measured against (changed 7/11 2026).
         var offer = Fetched("Pepsi Max eller Faxe Kondi",
             "1.5 liter. Ex. pant\nVed køb af flere end 6 stk. pr. variant pr. dag er prisen 20.53 pr. stk.\n6.67 pr. liter",
             10m, 20.53m);
 
-        Assert.Null(offer.PrePrice);
+        Assert.Equal(20.53m, offer.PrePrice);
         Assert.Equal(6, offer.MaxPerCustomer);
     }
 
@@ -56,7 +57,8 @@ public class ShoppingTestNov6Tests
     {
         var offer = Fetched(heading, description, 10m, (decimal?)prePrice);
 
-        Assert.Null(offer.PrePrice);
+        // With or without Tjek's pre_price, the price above the limit is the normal price.
+        Assert.Equal(heading.StartsWith("Tuborg") ? 7.50m : (decimal)prePrice!.Value, offer.PrePrice);
         Assert.Equal(max, offer.MaxPerCustomer);
     }
 

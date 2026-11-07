@@ -27,7 +27,7 @@ const SwipeThreshold = 96;
       <span class="why">{{ why() }}</span>
       @if (staple().bestOffer; as offer) {
         <app-price-tag compact [amount]="offer.price" [store]="offer.store" [color]="color()" [lastValidDay]="offer.lastValidDay"
-                       [app]="offer.appLabel" />
+                       [app]="offer.appLabel" [buyCount]="offer.buyCount" />
       }
     </div>
     <span class="buttons">

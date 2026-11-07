@@ -84,6 +84,62 @@ public class OfferTests
         Assert.Equal(expected, Create("Vare", description).MaxPerCustomer);
     }
 
+    private static Offer Priced(decimal price, string description, decimal? tjekPrePrice = null, string heading = "Vare")
+    {
+        var offer = new Offer();
+        offer.Update(heading, description, price, tjekPrePrice,
+            DateTimeOffset.Parse("2026-11-06T23:00:00+00:00"), DateTimeOffset.Parse("2026-11-13T22:59:59+00:00"));
+        return offer;
+    }
+
+    // Real Tjek texts of 7/11 2026.
+    [Theory]
+    [InlineData(12, "450 g Ved køb af flere end 6 stk. pr. dag er prisen 24.95 pr. stk.", 24.95)]              // REMA
+    [InlineData(25, "Ved køb af flere end 6 stk. pr. variant pr. dag er prisen op til 34.95 pr. stk.\nFrost", 34.95)]
+    [InlineData(9.97, "200-215 g.\nPr. kg max. 49,85\nNormalpris op til 23,95\nSPAR OP TIL 13,98", 23.95)]    // Netto
+    [InlineData(299, "200 W MULTIOPLADER TIL KUN 299 KR.\nNormalpris 599 kr.", 599.0)]                           // Løvbjerg
+    [InlineData(69, "Før-pris 79,95.\nSpar 10,95", 79.95)]                                                    // Kvickly
+    [InlineData(99, "Før-pris 134,95 / 129,95 / 99,95. Spar 30,95-65,95.", null)]                            // variants
+    [InlineData(50, "Før-pris 149,95 / Før-pris 84,95. Spar 34,95-99,95.", null)]
+    [InlineData(10, "110-165 g. Kg-pris maks. 90,91. 1 pose.", null)]
+    public void Normal_price_comes_from_the_text(decimal price, string description, double? expected) =>
+        Assert.Equal((decimal?)expected, Priced(price, description).PrePrice);
+
+    [Fact]
+    public void Rema_quantity_limit_is_both_the_limit_and_the_normal_price()
+    {
+        var offer = Priced(12, "450 g Ved køb af flere end 6 stk. pr. dag er prisen 24.95 pr. stk.", tjekPrePrice: 24.95m);
+
+        Assert.Equal(24.95m, offer.PrePrice);
+        Assert.Equal(6, offer.MaxPerCustomer);
+        Assert.Equal(1, offer.BuyCount);
+    }
+
+    [Theory]
+    [InlineData("Ta' 2 for 15,00", 2)]
+    [InlineData("3 stk. for 50", 3)]
+    [InlineData("Stk.-pris 8,00 ved køb af 5 stk. 5 stk.", 5)]                                         // Kvickly klejner
+    [InlineData("Flere varianter. 2 x 33 x 33 cm. 3-lag. 20 stk. Stk.-pris 0,62. 2 pakker", 2)]       // servietter
+    [InlineData("Flere varianter. 3 x 10-60 stk. Stk.-pris maks. 3,63. 3 pakker", 3)]
+    [InlineData("Før-pris 129,95 pr. fl.\nSpar 380,70\n6 flasker\nVinavisen.dk 2", 6)]
+    [InlineData("Kg-pris maks. 140,48. 4 stk.", 1)]                                                    // one package of 4
+    [InlineData("Str. S/M/L. 10 stk. Stk.-pris 3,40. 1 bakke.", 1)]
+    [InlineData("8 x 50 cl. 24 x 25 cl. + pant.", 1)]
+    [InlineData("3-lags. 18 ruller. 2250 g / pk. Pr. kg 15,53", 1)]                                  // Lidl toiletpapir
+    [InlineData("Flere varianter. 450-650 g. Kg-pris maks. 122,22.\n2 pakker.", 2)]                  // Kvickly pakkemarked
+    [InlineData("Ved køb af flere end 6 stk. pr. dag er prisen 24.95 pr. stk.", 1)]
+    [InlineData("3 for 2 på hele sortimentet", 1)]
+    [InlineData("500 g for 20 kr.", 1)]
+    public void Buy_count_comes_from_the_text(string description, int expected) =>
+        Assert.Equal(expected, Priced(10, description).BuyCount);
+
+    [Fact]
+    public void A_bundle_pre_price_from_tjek_becomes_one_pieces()
+    {
+        Assert.Equal(20m, Priced(30, "2 for 30", tjekPrePrice: 40m).PrePrice);
+        Assert.Equal(7.95m, Priced(15, "Ta' 2 for 15,00", tjekPrePrice: 7.95m).PrePrice);
+    }
+
     [Fact]
     public void Automatic_matches_never_overwrite_a_manual_mapping()
     {

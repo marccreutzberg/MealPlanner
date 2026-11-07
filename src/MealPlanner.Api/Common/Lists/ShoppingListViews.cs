@@ -17,12 +17,14 @@ public static class ShoppingListViews
     /// <param name="Price">What the household pays: the app or member price when there is one.</param>
     /// <param name="PriceWithoutApp">The price without the app, when <paramref name="AppLabel"/> is set and it differs.</param>
     /// <param name="AppLabel">"Lidl Plus", "Netto+" or "medlemspris" when the price needs the app or membership.</param>
+    /// <param name="BuyCount">2 for "2 for 15"; <paramref name="Price"/> is then one piece's price.</param>
     public sealed record OfferBadge(int OfferId, string Store, string Heading, decimal Price, DateOnly LastValidDay,
-        bool RequiresAppOrMembership, decimal? PriceWithoutApp = null, string? AppLabel = null)
+        bool RequiresAppOrMembership, decimal? PriceWithoutApp = null, string? AppLabel = null, int BuyCount = 1)
     {
         public static OfferBadge From(OfferLookup.CurrentOffer offer) =>
             new(offer.Id, offer.StoreName, offer.Heading, offer.EffectivePrice, offer.LastValidDay, offer.RequiresAppOrMembership,
-                offer.AppPrice is { } app && app < offer.Price ? offer.Price : null, offer.AppLabel);
+                offer.AppPrice is { } app && app < offer.Price ? OfferPricing.PerPiece(offer.Price, offer.BuyCount) : null,
+                offer.AppLabel, offer.BuyCount);
     }
 
     public sealed record StoreFlag(int StoreId, string Store, StoreFlagSource Source, DateOnly? LastValidDay);

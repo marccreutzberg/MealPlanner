@@ -26,7 +26,19 @@ public static class SearchOffers
     public sealed record OfferDto(
         int Id, string Store, string Heading, string? Description, decimal Price, decimal? PrePrice,
         DateOnly ValidFrom, DateOnly ValidTo, bool IsEverydayPrice, bool RequiresAppOrMembership, int? MaxPerCustomer,
-        List<string> Ingredients, decimal? AppPrice);
+        List<string> Ingredients, decimal? AppPrice, int BuyCount)
+    {
+        /// <summary>What one piece costs: 7,50 for "2 for 15", the app price when there is one.</summary>
+        public decimal PiecePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
+
+        /// <summary>The discount on one piece in percent of <see cref="PrePrice"/>; null when the normal price is unknown.</summary>
+        public int? DiscountPercent => OfferPricing.DiscountShare(PiecePrice, PrePrice) is { } share
+            ? (int)Math.Round(share * 100, MidpointRounding.AwayFromZero)
+            : null;
+
+        /// <summary>Under 10 % off: not counted as a saving and no reason to visit the store.</summary>
+        public bool IsSmallDiscount => OfferPricing.DiscountShare(PiecePrice, PrePrice) < OfferPricing.SmallDiscountShare;
+    }
 
     public sealed record Response(int Total, List<OfferDto> Offers);
 
@@ -70,7 +82,7 @@ public static class SearchOffers
                 {
                     Dto = new OfferDto(o.Id, o.Store.Name, o.Heading, o.Description, o.Price, o.PrePrice,
                         default, default, o.IsEverydayPrice, o.RequiresAppOrMembership, o.MaxPerCustomer,
-                        o.Ingredients.Select(i => i.Ingredient.Name).ToList(), o.AppPrice),
+                        o.Ingredients.Select(i => i.Ingredient.Name).ToList(), o.AppPrice, o.BuyCount),
                     o.ValidFrom,
                     o.ValidTo,
                 })
@@ -94,7 +106,7 @@ public static class SearchOffers
                 })
                 .Where(m => m.Score > 0)
                 .OrderByDescending(m => m.Score)
-                .ThenBy(m => m.Dto.Price)
+                .ThenBy(m => m.Dto.PiecePrice)
                 .ToList();
 
             return new Response(matches.Count, [.. matches.Take(query.Limit).Select(m => m.Dto)]);

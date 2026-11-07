@@ -165,6 +165,51 @@ public class StoreSelectorTests
     }
 
     [Fact]
+    public void A_known_normal_price_at_or_below_the_price_saves_nothing() =>
+        Assert.Equal(0m, Saving(new Offer(1, 1, "", 20m, 19.95m, false, Friday)));
+
+    // Kvickly 7/11 2026: "Ta' 2 for 15,00", Änglamark bagepapir 7,95 each. 45 øre a roll is 5,7 %.
+    [Fact]
+    public void Two_for_fifteen_against_seven_ninety_five_is_too_small_to_count()
+    {
+        var offer = new Offer(1, 3, "Änglamark bagepapir", 15m, 7.95m, false, Friday, BuyCount: 2);
+
+        Assert.Equal(7.50m, offer.EffectivePrice);
+        Assert.Equal(0m, Saving(offer));
+    }
+
+    [Fact]
+    public void Two_for_offers_save_per_piece() =>
+        Assert.Equal(5m, Saving(new Offer(1, 3, "", 30m, 20m, false, Friday, BuyCount: 2)));
+
+    [Fact]
+    public void A_small_discount_does_not_bring_in_a_second_stop()
+    {
+        var items = new List<Item> { I("Bagepapir", offers: [new Offer(nextOfferId++, Kvickly.Id, "", 15m, 7.95m, false, Friday, BuyCount: 2)]) };
+
+        var plan = Choose(Stores, items, 50m);
+
+        Assert.Equal([Rema.Id], plan.Visits.Select(v => v.Store.Id));
+        Assert.Equal(0m, plan.EstimatedSaving);
+    }
+
+    [Fact]
+    public void Two_for_offers_are_compared_and_priced_per_piece()
+    {
+        // 2 for 15 at Kvickly beats 9 at Netto per piece, though 15 is the bigger number.
+        var items = new List<Item>
+        {
+            I("Bagepapir", "2 stk.", offers: [At(Netto, 9m), new Offer(nextOfferId++, Kvickly.Id, "", 15m, null, false, Friday, BuyCount: 2)]),
+        };
+
+        var plan = Distribute(Stores, [Netto.Id, Kvickly.Id], items);
+
+        var planned = plan.Visits.SelectMany(v => v.Items).Single();
+        Assert.Equal(Kvickly.Id, planned.Offer!.StoreId);
+        Assert.Equal(15m, planned.LinePrice);
+    }
+
+    [Fact]
     public void Text_follows_the_spec_12_6_format()
     {
         var plan = Choose(Stores, BirthdayList(), 50m);

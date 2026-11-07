@@ -1,5 +1,6 @@
 import { Component, booleanAttribute, computed, input } from '@angular/core';
 import { endsSoon, formatPrice, validUntil } from '../core/format';
+import { translate } from '../i18n/t.pipe';
 
 /**
  * The offer badge, drawn as a shelf-edge price label: store colour along the left edge, the price large,
@@ -13,6 +14,8 @@ import { endsSoon, formatPrice, validUntil } from '../core/format';
       <span class="meta">{{ store() }}</span>
       <!-- An app or member price says so: "Lidl Plus", "Netto+", "medlemspris". -->
       @if (app()) { <span class="meta app">{{ app() }}</span> }
+      <!-- "2 for 15" shows 7,50 a piece: "stk. ved 2". -->
+      @if ((buyCount() ?? 1) > 1) { <span class="meta app">{{ perPiece() }}</span> }
       <!-- The compact tag only mentions the last day when it is close. -->
       @if (until() && (!compact() || soon())) {
         <span class="meta until">{{ until() }}</span>
@@ -61,8 +64,11 @@ export class PriceTag {
   /** Set when amount is an app or member price. */
   readonly app = input<string | null | undefined>(null);
   readonly compact = input(false, { transform: booleanAttribute });
+  /** Set when amount is one piece of "2 for 15". */
+  readonly buyCount = input<number | null | undefined>(1);
 
   protected readonly price = computed(() => formatPrice(this.amount()));
+  protected readonly perPiece = computed(() => translate('tag.buyCount', { count: this.buyCount() ?? 1 }));
   protected readonly until = computed(() => (this.lastValidDay() ? validUntil(this.lastValidDay()!) : null));
   protected readonly soon = computed(() => !!this.lastValidDay() && endsSoon(this.lastValidDay()!));
 }

@@ -21,7 +21,11 @@ public sealed class OfferTools(IHttpContextAccessor http)
                  "household. Texts are Danish. Fuzzy search on the offer heading and the matched ingredient " +
                  "(e.g. 'kyllingebryst', 'hakket oksekød', 'smør'). Each offer has chain, price, pre-price, first and " +
                  "last valid day, matched ingredients and conditions (app/membership required, max per customer). " +
-                 "isEverydayPrice means a permanent low price (Lidl 'Fast lav pris'), not a campaign.")]
+                 "isEverydayPrice means a permanent low price (Lidl 'Fast lav pris'), not a campaign. price is for " +
+                 "buyCount pieces ('2 for 15': buyCount 2, piecePrice 7.50); prePrice is the normal price of one piece, " +
+                 "from Tjek or the offer text (REMA's price above the quantity limit, 'Normalpris', 'Før-pris'). " +
+                 "discountPercent is the discount on one piece when the normal price is known; isSmallDiscount (under " +
+                 "10 %) means the offer is no real saving.")]
     public async Task<SearchOffers.Response> SearchOffersAsync(
         SearchOffers.Handler handler,
         [Description("Free text in Danish. Leave empty to list offers.")] string? text = null,

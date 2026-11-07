@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using MealPlanner.Api.Domain;
 
 namespace MealPlanner.Api.Common.Stores;
 
@@ -9,8 +10,9 @@ namespace MealPlanner.Api.Common.Stores;
 /// visited. Pure; no database.
 /// </summary>
 /// <remarks>
-/// Normal prices are unknown (spec 10), so a saving is the pre-price when Tjek has one, otherwise an assumed share
-/// of the price. Prices are compared per package as printed; kg prices are not normalised yet.
+/// A saving is the normal price minus the price of one piece when the normal price is known (Tjek's pre-price or
+/// the text, see <see cref="Domain.Offer.Update"/>), otherwise an assumed share of the price. "2 for 15" is compared
+/// as 7,50 a piece; kg prices are not normalised yet.
 /// </remarks>
 public static partial class StoreSelector
 {
@@ -26,11 +28,13 @@ public static partial class StoreSelector
 
     public sealed record Store(int Id, string Name, bool IsHome, string? StopGroup);
 
+    /// <param name="Price">The price as printed, for <paramref name="BuyCount"/> pieces.</param>
+    /// <param name="PrePrice">The normal price of one piece.</param>
     public sealed record Offer(int Id, int StoreId, string Heading, decimal Price, decimal? PrePrice, bool IsEverydayPrice,
-        DateOnly LastValidDay, decimal? AppPrice = null, string? AppLabel = null)
+        DateOnly LastValidDay, decimal? AppPrice = null, string? AppLabel = null, int BuyCount = 1)
     {
-        /// <summary>What the household pays: the app or member price when there is one.</summary>
-        public decimal EffectivePrice => AppPrice ?? Price;
+        /// <summary>What the household pays for one piece: the app or member price when there is one.</summary>
+        public decimal EffectivePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
     }
 
     public sealed record Item(int Id, string Name, string? Variant, string? Quantity, string? Tag, int? FlaggedStoreId,
@@ -172,8 +176,10 @@ public static partial class StoreSelector
     public static decimal Saving(Offer offer)
     {
         var paid = offer.EffectivePrice;
-        if (offer.PrePrice is { } pre && pre > paid) return pre - paid;
-        if (offer.AppPrice is { } app && app < offer.Price) return offer.Price - app;
+        // A known normal price settles it: a discount under 10 % ("Ta' 2 for 15", 7,95 each) is worth no detour.
+        if (OfferPricing.DiscountShare(paid, offer.PrePrice) is { } share)
+            return share >= OfferPricing.SmallDiscountShare ? offer.PrePrice!.Value - paid : 0;
+        if (offer.AppPrice is { } app && app < offer.Price) return OfferPricing.PerPiece(offer.Price - app, offer.BuyCount);
         return paid * (offer.IsEverydayPrice ? AssumedEverydaySaving : AssumedCampaignSaving);
     }
 

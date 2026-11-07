@@ -13,8 +13,7 @@ public static class TripPlanner
     /// </summary>
     public static StoreSelector.Item ToPlannerItem(ShoppingListItem item, OfferLookup offers, int? keepAtStoreId) =>
         new(item.Id, item.Name, item.Variant, item.Quantity, item.Tag, keepAtStoreId ?? item.FlaggedStoreId, item.IsBought,
-            [.. offers.ForItem(item.IngredientId, item.Name, item.Variant, item.Quantity).Select(o => new StoreSelector.Offer(
-                o.Id, o.StoreId, o.Heading, o.Price, o.PrePrice, o.IsEverydayPrice, o.LastValidDay, o.AppPrice, o.AppLabel))]);
+            [.. offers.ForItem(item.IngredientId, item.Name, item.Variant, item.Quantity).Select(o => o.ToPlannerOffer())]);
 
     /// <summary>Places a trip item where the planner put it, with the offer known now.</summary>
     public static void Apply(ShoppingTripItem target, StoreSelector.PlannedItem planned, int storeId, bool byHand) =>
