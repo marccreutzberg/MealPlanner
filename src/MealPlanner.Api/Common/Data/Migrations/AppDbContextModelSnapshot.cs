@@ -442,6 +442,30 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.ToTable("OfferIngredients");
                 });
 
+            modelBuilder.Entity("MealPlanner.Api.Domain.PantryItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("PantryItems");
+                });
+
             modelBuilder.Entity("MealPlanner.Api.Domain.PinnedItem", b =>
                 {
                     b.Property<int>("Id")
@@ -1255,6 +1279,17 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Navigation("Ingredient");
 
                     b.Navigation("Offer");
+                });
+
+            modelBuilder.Entity("MealPlanner.Api.Domain.PantryItem", b =>
+                {
+                    b.HasOne("MealPlanner.Api.Domain.Household", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Household");
                 });
 
             modelBuilder.Entity("MealPlanner.Api.Domain.PinnedItem", b =>

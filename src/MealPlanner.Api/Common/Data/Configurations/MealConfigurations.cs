@@ -42,3 +42,12 @@ public class MealPlanEntryConfiguration : IEntityTypeConfiguration<MealPlanEntry
         b.HasOne(x => x.Recipe).WithMany().HasForeignKey(x => x.RecipeId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class PantryItemConfiguration : IEntityTypeConfiguration<PantryItem>
+{
+    public void Configure(EntityTypeBuilder<PantryItem> b)
+    {
+        b.Property(x => x.Name).HasMaxLength(100);
+        b.HasIndex(x => new { x.HouseholdId, x.Name }).IsUnique();
+    }
+}

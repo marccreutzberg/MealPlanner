@@ -1,3 +1,4 @@
+using MealPlanner.Api.Common.Meals;
 using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -216,6 +217,8 @@ public static class SeedData
             ],
         };
         db.Households.Add(household);
+        await db.SaveChangesAsync(ct);
+        db.PantryItems.AddRange(Pantry.Defaults.Select(n => new PantryItem { HouseholdId = household.Id, Name = n }));
         await db.SaveChangesAsync(ct);
     }
 }

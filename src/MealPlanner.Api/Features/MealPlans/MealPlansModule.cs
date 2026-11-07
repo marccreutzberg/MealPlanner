@@ -17,6 +17,7 @@ public static class MealPlansModule
         SaveMealPlan.Map(group);
         GetMealPlan.Map(group);
         AddMealPlanToList.Map(group);
+        ManagePantry.Map(group);
         return app;
     }
 }
