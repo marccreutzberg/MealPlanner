@@ -11,6 +11,12 @@ public class IngredientAlias
     public Ingredient Ingredient { get; set; } = null!;
     public string Text { get; set; } = "";
     public bool IsExclusion { get; set; }
+
+    /// <summary>
+    /// An exclusion checked in the whole offer, heading and description, as a whole word ("pant": a soft drink),
+    /// instead of only in the part of the heading that names the product.
+    /// </summary>
+    public bool AppliesToWholeOffer { get; set; }
     public int? HouseholdId { get; set; }
     public Household? Household { get; set; }
 }

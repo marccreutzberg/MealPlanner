@@ -65,7 +65,11 @@ public sealed class OfferTools(IHttpContextAccessor http)
                  "lines and future offers match it; or adds keywords and exclusions to an ingredient that exists. " +
                  "Keywords are Danish words that mean it in offer headings and recipes ('iceberg', 'icebergsalat'); a " +
                  "keyword also matches as the last part of a compound word, so add exclusions for words that are " +
-                 "something else ('skinke' to keep 'skinkeculotte' off beef culotte). Afterwards offers and the " +
+                 "something else ('skinke' to keep 'skinkeculotte' off beef culotte). Exclusions are checked only in " +
+                 "the part of a heading that names the product (headings split at commas and 'eller'); when the " +
+                 "product stands alone in a list of other things ('Coca Cola, Fanta, Squash, Sprite'), use " +
+                 "offerExclusions, checked as whole words in the whole offer and its description ('pant' rules out " +
+                 "drinks for the vegetable squash). Afterwards offers and the " +
                  "household's recipe lines without an ingredient are matched again; the result says how many. Use " +
                  "map_offer instead when an offer is mapped wrong.")]
     public async Task<AddIngredient.Response> AddIngredientAsync(
@@ -73,10 +77,11 @@ public sealed class OfferTools(IHttpContextAccessor http)
         [Description("Ingredient name in Danish, e.g. 'Kogt skinke'.")] string name,
         [Description("Danish category name: Frugt og grønt, Kød, fisk og fjerkræ, Mejeri, Kolonial, ... (an error lists them all).")] string category,
         [Description("Extra keywords; the name is always one.")] List<string>? keywords = null,
-        [Description("Words that rule the ingredient out.")] List<string>? exclusions = null,
+        [Description("Words that rule the ingredient out in the part of the heading that names it.")] List<string>? exclusions = null,
+        [Description("Whole words that rule it out anywhere in the offer, description included, e.g. ['pant'].")] List<string>? offerExclusions = null,
         CancellationToken cancellationToken = default) =>
-        Unwrap(await handler.HandleAsync(new AddIngredient.Command(name, category, keywords, exclusions), HouseholdId,
-            cancellationToken));
+        Unwrap(await handler.HandleAsync(new AddIngredient.Command(name, category, keywords, exclusions, offerExclusions),
+            HouseholdId, cancellationToken));
 
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>

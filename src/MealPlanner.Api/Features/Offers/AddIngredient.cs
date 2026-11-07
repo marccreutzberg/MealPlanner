@@ -18,9 +18,12 @@ public static class AddIngredient
 {
     /// <param name="Keywords">Words that mean this ingredient in offer headings and recipes; the name is always one.</param>
     /// <param name="Exclusions">Words that rule it out ("skinke" for culotte that is not beef).</param>
-    public sealed record Command(string Name, string Category, List<string>? Keywords = null, List<string>? Exclusions = null);
+    /// <param name="OfferExclusions">Words that rule it out anywhere in an offer, description too ("pant" for drinks).</param>
+    public sealed record Command(string Name, string Category, List<string>? Keywords = null, List<string>? Exclusions = null,
+        List<string>? OfferExclusions = null);
 
     public sealed record Response(string Name, string Category, bool Created, List<string> Keywords, List<string> Exclusions,
+        List<string> OfferExclusions,
         int OffersRematched, int RecipeLinesLinked);
 
     public static void Map(IEndpointRouteBuilder app) =>
@@ -36,7 +39,8 @@ public static class AddIngredient
             if (name.Length is 0 or > 100) return Error.Invalid("name is required (max 100 characters)");
             var keywords = Words(c.Keywords).Append(IngredientMatcher.Normalize(name)).Distinct().ToList();
             var exclusions = Words(c.Exclusions).ToList();
-            if (keywords.Concat(exclusions).Any(w => w.Length > 100)) return Error.Invalid("Keywords are max 100 characters");
+            var offerExclusions = Words(c.OfferExclusions).ToList();
+            if (keywords.Concat(exclusions).Concat(offerExclusions).Any(w => w.Length > 100)) return Error.Invalid("Keywords are max 100 characters");
 
             var category = await db.Categories.FirstOrDefaultAsync(x => x.Name == (c.Category ?? "").Trim(), ct);
             if (category is null)
@@ -55,16 +59,20 @@ public static class AddIngredient
                 db.Ingredients.Add(ingredient);
             }
 
-            foreach (var (text, isExclusion) in keywords.Select(k => (k, false)).Concat(exclusions.Select(x => (x, true))))
-                if (!ingredient.Aliases.Any(a => a.Text == text && a.IsExclusion == isExclusion))
-                    ingredient.Aliases.Add(new IngredientAlias { Text = text, IsExclusion = isExclusion });
+            var aliases = keywords.Select(k => (Text: k, IsExclusion: false, Whole: false))
+                .Concat(exclusions.Select(x => (Text: x, IsExclusion: true, Whole: false)))
+                .Concat(offerExclusions.Select(x => (Text: x, IsExclusion: true, Whole: true)));
+            foreach (var (text, isExclusion, whole) in aliases)
+                if (!ingredient.Aliases.Any(a => a.Text == text && a.IsExclusion == isExclusion && a.AppliesToWholeOffer == whole))
+                    ingredient.Aliases.Add(new IngredientAlias { Text = text, IsExclusion = isExclusion, AppliesToWholeOffer = whole });
             await db.SaveChangesAsync(ct);
 
             var rematch = await OfferRematcher.RematchAllAsync(db, ct);
             var linked = await RecipeRelinker.RelinkAsync(db, householdId, ct);
             return new Response(ingredient.Name, category.Name, created,
                 [.. ingredient.Aliases.Where(a => !a.IsExclusion).Select(a => a.Text)],
-                [.. ingredient.Aliases.Where(a => a.IsExclusion).Select(a => a.Text)], rematch.Changed, linked);
+                [.. ingredient.Aliases.Where(a => a.IsExclusion && !a.AppliesToWholeOffer).Select(a => a.Text)],
+                [.. ingredient.Aliases.Where(a => a.AppliesToWholeOffer).Select(a => a.Text)], rematch.Changed, linked);
         }
 
         private static IEnumerable<string> Words(List<string>? words) =>

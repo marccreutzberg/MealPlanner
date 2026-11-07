@@ -19,7 +19,7 @@ public static class OfferRematcher
             .Include(o => o.Ingredients)
             .ToListAsync(ct);
 
-        var changed = offers.Count(o => o.SetMatchedIngredients(matcher.Match(o.Heading)));
+        var changed = offers.Count(o => o.SetMatchedIngredients(matcher.Match(o.Heading, o.Description)));
         await db.SaveChangesAsync(ct);
 
         var withIngredient = await db.Offers.CountAsync(o => o.Ingredients.Any(), ct);

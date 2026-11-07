@@ -245,6 +245,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AppliesToWholeOffer")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("HouseholdId")
                         .HasColumnType("int");
 

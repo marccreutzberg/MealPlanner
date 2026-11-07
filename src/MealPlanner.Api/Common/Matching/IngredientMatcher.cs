@@ -15,6 +15,8 @@ namespace MealPlanner.Api.Common.Matching;
 /// - Keywords of four letters or less must be a whole word ("ris" must not hit "pris", "æg" not "pålæg").
 ///   Longer keywords may sit inside compound words ("kartofler" in "bagekartofler").
 /// - Exclusion words are checked in the same part of the text as the keyword.
+/// - Offer exclusions are checked in the whole offer, heading and description, as whole words: "pant" keeps
+///   "Coca Cola, Fanta, Squash, Sprite …" off the vegetable squash, though "squash" stands alone in its part.
 /// - "-lårfilet" after "kyllingebrystfilet" means "kyllingelårfilet": a dash word matches a keyword that
 ///   ends with it when the rest of the keyword ("kyllinge") appears elsewhere in the text.
 /// </remarks>
@@ -22,7 +24,9 @@ public sealed partial class IngredientMatcher
 {
     private const int WholeWordMaxLength = 4;
 
-    public sealed record Candidate(int IngredientId, string Name, List<string> Keywords, List<string> Exclusions);
+    /// <param name="OfferExclusions">Words that rule the ingredient out anywhere in the offer (see remarks).</param>
+    public sealed record Candidate(int IngredientId, string Name, List<string> Keywords, List<string> Exclusions,
+        List<string>? OfferExclusions = null);
 
     private readonly List<Candidate> candidates;
 
@@ -32,6 +36,7 @@ public sealed partial class IngredientMatcher
         {
             Keywords = [.. c.Keywords.Select(Normalize).Where(k => k.Length > 0).Distinct()],
             Exclusions = [.. c.Exclusions.Select(Normalize).Where(x => x.Length > 0).Distinct()],
+            OfferExclusions = [.. (c.OfferExclusions ?? []).Select(Normalize).Where(x => x.Length > 0).Distinct()],
         })];
     }
 
@@ -40,26 +45,31 @@ public sealed partial class IngredientMatcher
     {
         var aliases = await db.IngredientAliases
             .Where(a => a.HouseholdId == null || a.HouseholdId == householdId)
-            .Select(a => new { a.IngredientId, a.Ingredient.Name, a.Text, a.IsExclusion })
+            .Select(a => new { a.IngredientId, a.Ingredient.Name, a.Text, a.IsExclusion, a.AppliesToWholeOffer })
             .ToListAsync(ct);
 
         return new IngredientMatcher(aliases
             .GroupBy(a => (a.IngredientId, a.Name))
             .Select(g => new Candidate(g.Key.IngredientId, g.Key.Name,
                 [.. g.Where(a => !a.IsExclusion).Select(a => a.Text)],
-                [.. g.Where(a => a.IsExclusion).Select(a => a.Text)])));
+                [.. g.Where(a => a.IsExclusion && !a.AppliesToWholeOffer).Select(a => a.Text)],
+                [.. g.Where(a => a.IsExclusion && a.AppliesToWholeOffer).Select(a => a.Text)])));
     }
 
+    /// <param name="text">An offer heading, a recipe line or a shopping item.</param>
+    /// <param name="description">The offer's description, only for offer exclusions; keywords are not looked for there.</param>
     /// <returns>Ids of all ingredients the text matches, in no particular order.</returns>
-    public List<int> Match(string text)
+    public List<int> Match(string text, string? description = null)
     {
         var normalized = Normalize(text);
         if (normalized.Length == 0) return [];
 
         var parts = PartSeparator().Split(normalized).Where(p => p.Length > 0).ToList();
+        var offerWords = Words(Normalize(text + " " + description).Replace(',', ' ').Replace('.', ' ').Replace('/', ' '));
         var matches = new List<int>();
         foreach (var candidate in candidates)
         {
+            if (candidate.OfferExclusions?.Any(offerWords.Contains) == true) continue;
             if (parts.Where((part, i) => MatchesPart(candidate, part, normalized, ExclusionScope(parts, i))).Any())
                 matches.Add(candidate.IngredientId);
         }
