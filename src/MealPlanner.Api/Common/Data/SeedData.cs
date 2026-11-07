@@ -55,7 +55,8 @@ public static class SeedData
         ("Spareribs", "Kød, fisk og fjerkræ", ["spareribs"], []),
         ("Pølser", "Kød, fisk og fjerkræ", ["pølser", "medister", "medisterpølse"], ["spegepølse", "cocktail", "brunch"]),
         ("Bacon", "Kød, fisk og fjerkræ", ["bacon"], ["kalkunbacon", "chips", "postej"]),
-        ("Oksebøffer", "Kød, fisk og fjerkræ", ["tykstegsbøf", "tykstegbøf", "oksefilet", "oksemedaljon", "entrecote", "ribeye", "culotte"], []),
+        // "culotte" is beef, but "skinkeculotte" (REMA 7/11 2026) is pork.
+        ("Oksebøffer", "Kød, fisk og fjerkræ", ["tykstegsbøf", "tykstegbøf", "oksefilet", "oksemedaljon", "entrecote", "ribeye", "culotte"], ["skinke", "svine", "gris"]),
         ("Oksekød i tern", "Kød, fisk og fjerkræ", ["oksekød i tern", "gullaschkød"], []),
         ("Laks", "Kød, fisk og fjerkræ", ["laksefilet", "laksestykke", "lakseside", "laks"], ["røget", "varmrøget", "indbagt", "snack", "paneret"]),
         ("Hvid fisk", "Kød, fisk og fjerkræ", ["rødspætte", "torsk", "sej", "kuller"], []),

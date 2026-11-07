@@ -28,6 +28,7 @@ public class IngredientMatcherTests
     [InlineData("Bagekartofler", "Kartofler")]
     [InlineData("Danske frilandsæg", "Æg")]
     [InlineData("Basmati ris", "Ris")]
+    [InlineData("Dansk okseculotte", "Oksebøffer")]
     [InlineData("FRESHONA Broccoli, blomkål eller rosenkål", "Broccoli")]
     [InlineData("Cocio  eller Blue Keld", "Kakaomælk")]
     public void Matches(string heading, string expected)
@@ -63,6 +64,7 @@ public class IngredientMatcherTests
     [InlineData("Rahbek snack fileter, indbagt laks")]
     [InlineData("VITASIA Forstegt kyllingebryst")]
     [InlineData("FRESHONA Broccoli- eller blomkålsris")]
+    [InlineData("REMA 1000 Frilandsgris Pulled pork eller skinkeculotte")]
     [InlineData("")]
     public void Does_not_match(string heading)
     {
