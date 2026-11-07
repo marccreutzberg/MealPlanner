@@ -72,7 +72,8 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
                  "finishes the trip in progress if there is one. Stores: REMA 1000 always, the store (or stores next " +
                  "to each other) that saves most as number two, a third only when it saves more than the household's " +
                  "threshold, and items flagged to a store always there; or only the stores named in 'stores' (plus " +
-                 "REMA 1000). Optionally puts a week's meal plan on the list first (amounts summed across dishes; days " +
+                 "REMA 1000). Optionally puts a week's meal plan on the list first (amounts summed across dishes, the " +
+                 "household's basics like salt and oil left out and named in warnings; days " +
                  "already on the list are skipped) and adds extra items. Returns the trip: items per store in driving " +
                  "order with known prices, subtotals, an estimated saving and the trip as a plain-text checklist to show " +
                  "the user as is. To only look at the trip in progress, use get_trip instead: this replaces it. The " +
@@ -93,15 +94,19 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
         if (stores is { Count: > 0 })
             storeIds = Unwrap(await StoreNames.ResolveAsync(db, householdId, stores, cancellationToken));
 
+        var warnings = new List<string>();
         if (mealPlanWeek is { } week)
         {
             var added = await addMealPlan.HandleAsync(week, force: false, householdId, User.GetUserId(), cancellationToken);
             // "Already on the list" is fine here; a missing plan is not.
             if (!added.IsSuccess && added.Error!.Kind == ErrorKind.NotFound) throw new McpException(added.Error.Message);
+            if (added.IsSuccess && added.Value!.SkippedBasics.Count > 0)
+                warnings.Add("Left out as basics the household always has: " + string.Join(", ", added.Value.SkippedBasics) +
+                             ". Ask whether any are running low and add those with add_to_shopping_list.");
         }
-        List<string>? warnings = null;
         if (extraItems is { Count: > 0 })
-            warnings = Unwrap(await addItems.HandleAsync(new AddItems.Command(extraItems), householdId, User.GetUserId(), cancellationToken)).Warnings;
+            warnings.AddRange(Unwrap(await addItems.HandleAsync(new AddItems.Command(extraItems), householdId, User.GetUserId(),
+                cancellationToken)).Warnings ?? []);
         var trip = Unwrap(await createTrip.HandleAsync(new CreateTrip.Command(storeIds), householdId, User.GetUserId(), cancellationToken));
         return warnings is { Count: > 0 } ? trip with { Warnings = warnings } : trip;
     }

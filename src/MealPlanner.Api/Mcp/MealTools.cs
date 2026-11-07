@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Security.Claims;
 using MealPlanner.Api.Common.Auth;
+using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Meals;
 using MealPlanner.Api.Common.Results;
 using MealPlanner.Api.Features.MealPlans;
 using MealPlanner.Api.Features.Recipes;
+using MealPlanner.Api.Domain;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -35,11 +37,12 @@ public sealed class MealTools(IHttpContextAccessor http)
             User.GetHouseholdId(), cancellationToken));
 
     [McpServerTool(Name = "suggest_meals", Title = "Suggest meals from the offers", ReadOnly = true, Idempotent = true)]
-    [Description("Ranks the household's saved recipes by how many main ingredients are on offer in the coming week " +
-                 "(home store REMA 1000 counts a little extra, cheaper wins a tie), leaving out dishes eaten in the last " +
-                 "14 days. Each suggestion shows store and offer price per main ingredient. If too few recipes come back, " +
-                 "look at search_offers for meat, fish and vegetables, write new dishes around them with add_recipe, and " +
-                 "call this again.")]
+    [Description("Ranks the household's own saved dishes by their estimated saving in kroner on the coming week's " +
+                 "offers (basics like salt and oil left out), leaving out dishes eaten within the household's repeat " +
+                 "window (21 days by default) and the rye bread day. Each suggestion shows when it was last eaten and the " +
+                 "store and offer price per main ingredient. Prefer these over new dishes. Only if too few come back, look " +
+                 "at search_offers for meat, fish and vegetables, write new dishes around them with add_recipe, and call " +
+                 "this again.")]
     public async Task<SuggestMeals.Response> SuggestMealsAsync(
         SuggestMeals.Handler handler,
         [Description("How many dishes, 1-30.")] int count = 5,
@@ -50,10 +53,64 @@ public sealed class MealTools(IHttpContextAccessor http)
         Unwrap(await handler.HandleAsync(new SuggestMeals.Query(count, childFriendly, maxMinutes, from), User.GetHouseholdId(),
             cancellationToken));
 
+    [McpServerTool(Name = "suggest_week", Title = "Suggest the week's meal plan", ReadOnly = true, Idempotent = true)]
+    [Description("The household's usual week: two dishes that each come back on fixed days plus a rye bread day " +
+                 "(e.g. rugbrød Monday, dish 1 Tuesday and Thursday, dish 2 Wednesday and Sunday). Picks the two dishes " +
+                 "from their own recipes by saving on the offers, not eaten within the repeat window, with different main " +
+                 "ingredients, and returns the days plus alternatives to swap in. Saves nothing: show it, let the user " +
+                 "swap, then save with save_meal_plan. Use this first when asked for a meal plan.")]
+    public Task<WeekSuggester.Proposal> SuggestWeekAsync(
+        SuggestWeek.Handler handler,
+        [Description("Any day in the week (yyyy-MM-dd).")] DateOnly week,
+        CancellationToken cancellationToken = default) =>
+        handler.HandleAsync(week, User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "get_recipes", Title = "The recipe collection", ReadOnly = true, Idempotent = true)]
+    [Description("All the household's dishes with when each was last eaten, its next day on the meal plan and its " +
+                 "estimated saving in kroner on the coming week's offers. The rye bread day is marked isBreadDay.")]
+    public Task<List<RecipeCatalog.Card>> GetRecipesAsync(AppDbContext db, TimeProvider clock,
+        CancellationToken cancellationToken = default)
+    {
+        var today = DanishTime.Today(clock);
+        return RecipeCatalog.LoadAsync(db, User.GetHouseholdId(), today, today, cancellationToken);
+    }
+
+    [McpServerTool(Name = "get_basket_checklist", Title = "What would go on the list?", ReadOnly = true, Idempotent = true)]
+    [Description("The checklist before dishes go on the shopping list: each ingredient once with amounts summed (a dish " +
+                 "on two days counts twice), basics the household always has (salt, oil, flour) unticked, and lines " +
+                 "already on the list marked. Give a week for its dishes not on the list yet, or a recipeId for one dish. " +
+                 "Show it, ask what to change, then add with add_to_basket.")]
+    public async Task<AddMealPlanToList.Checklist> GetBasketChecklistAsync(
+        AddMealPlanToList.Handler handler,
+        [Description("Any day in a meal plan week (yyyy-MM-dd).")] DateOnly? week = null,
+        [Description("One dish instead of a week.")] int? recipeId = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(recipeId is { } id
+            ? await handler.RecipeChecklistAsync(id, User.GetHouseholdId(), cancellationToken)
+            : week is { } w ? await handler.WeekChecklistAsync(w, false, User.GetHouseholdId(), cancellationToken)
+            : throw new McpException("Give a week or a recipeId"));
+
+    [McpServerTool(Name = "add_to_basket", Title = "Put dishes on the shopping list", Destructive = false)]
+    [Description("Puts a week's dishes (those not on the list yet) or one dish on the shopping list. Without lines it " +
+                 "adds every ticked line of get_basket_checklist, i.e. everything but the basics; with lines only those " +
+                 "keys, with an amount where the user changed it. A dish added on its own counts as eaten today.")]
+    public async Task<AddMealPlanToList.Response> AddToBasketAsync(
+        AddMealPlanToList.Handler handler,
+        [Description("Any day in a meal plan week (yyyy-MM-dd).")] DateOnly? week = null,
+        [Description("One dish instead of a week.")] int? recipeId = null,
+        [Description("Checklist keys to add, optionally with a changed amount. Leave out for every ticked line.")]
+        List<BasketChecklist.Choice>? lines = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(recipeId is { } id
+            ? await handler.AddRecipeAsync(id, lines, User.GetHouseholdId(), User.GetUserId(), cancellationToken)
+            : week is { } w ? await handler.HandleAsync(w, false, User.GetHouseholdId(), User.GetUserId(), cancellationToken, lines)
+            : throw new McpException("Give a week or a recipeId"));
+
     [McpServerTool(Name = "save_meal_plan", Title = "Save the meal plan", Destructive = false, Idempotent = true)]
-    [Description("Sets the dish for days in a Monday-to-Sunday week. Give recipes by id (from suggest_meals) or exact " +
-                 "name. Only the given days change; a day with neither id nor name is cleared. Then offer to put the " +
-                 "ingredients on the shopping list with build_shopping_list(mealPlanWeek).")]
+    [Description("Sets the dish for days in a Monday-to-Sunday week. Give recipes by id (from suggest_week or " +
+                 "suggest_meals) or exact name. Only the given days change; a day with neither id nor name is cleared. " +
+                 "Then offer to put the ingredients on the shopping list: show get_basket_checklist and add with " +
+                 "add_to_basket.")]
     public async Task<MealPlanViews.MealPlanDto> SaveMealPlanAsync(
         SaveMealPlan.Handler handler,
         [Description("Any day in the week (yyyy-MM-dd).")] DateOnly week,

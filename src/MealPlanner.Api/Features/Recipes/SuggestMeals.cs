@@ -5,6 +5,7 @@ using MealPlanner.Api.Common.Meals;
 using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Common.Results;
 using MealPlanner.Api.Domain;
+using MealPlanner.Api.Features.MealPlans;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Api.Features.Recipes;
@@ -15,15 +16,16 @@ namespace MealPlanner.Api.Features.Recipes;
 /// </summary>
 public static class SuggestMeals
 {
-    private const int NotEatenForDays = 14;
-
     public sealed record Query(int Count = 5, bool? ChildFriendly = null, int? MaxMinutes = null, DateOnly? From = null);
 
     public sealed record MainDto(string Text, string? Ingredient, string? Store, decimal? Price, string? OfferHeading,
         DateOnly? LastValidDay);
 
+    /// <param name="Saving">Estimated saving in kroner on the period's offers, basics left out.</param>
+    /// <param name="LastEaten">The last day the household had the dish, or null when never.</param>
     public sealed record Suggestion(int RecipeId, string Name, int TotalMinutes, bool IsChildFriendly, decimal Score,
-        int MainsOnOffer, int Mains, decimal OfferTotal, List<MainDto> MainIngredients);
+        int MainsOnOffer, int Mains, decimal OfferTotal, List<MainDto> MainIngredients, decimal Saving = 0,
+        DateOnly? LastEaten = null);
 
     public sealed record Response(DateOnly From, DateOnly To, int RecipesConsidered, List<Suggestion> Suggestions);
 
@@ -42,35 +44,48 @@ public static class SuggestMeals
             var from = q.From ?? today;
             var to = from.AddDays(6);
 
-            var recentlyEaten = await db.MealPlanEntries
-                .Where(e => e.MealPlan.HouseholdId == householdId && e.Date >= today.AddDays(-NotEatenForDays) && e.Date < today)
-                .Select(e => e.RecipeId)
-                .Distinct()
-                .ToListAsync(ct);
+            var repeatAfterDays = await db.Households.Where(h => h.Id == householdId).Select(h => h.RepeatAfterDays).SingleAsync(ct);
+            var planDays = (await db.MealPlanEntries.Where(e => e.MealPlan.HouseholdId == householdId)
+                    .Select(e => new { e.RecipeId, e.Date }).ToListAsync(ct))
+                .ToLookup(e => e.RecipeId, e => e.Date);
 
-            var recipes = await db.Recipes.AsNoTracking().Include(r => r.Ingredients)
-                .Where(r => r.HouseholdId == householdId && !recentlyEaten.Contains(r.Id))
-                .Where(r => q.ChildFriendly != true || r.IsChildFriendly)
-                .Where(r => q.MaxMinutes == null || r.TotalMinutes <= q.MaxMinutes)
-                .ToListAsync(ct);
+            var recipes = (await db.Recipes.AsNoTracking().Include(r => r.Ingredients)
+                    .Where(r => r.HouseholdId == householdId && !r.IsBreadDay)
+                    .Where(r => q.ChildFriendly != true || r.IsChildFriendly)
+                    .Where(r => q.MaxMinutes == null || r.TotalMinutes <= q.MaxMinutes)
+                    .ToListAsync(ct))
+                .Select(r => (Recipe: r, LastEaten: Recipe.LastEaten(planDays[r.Id], r.LastCookedOn, today)))
+                .Where(x => x.LastEaten is null || x.LastEaten <= today.AddDays(-repeatAfterDays))
+                .ToList();
 
             var offers = await OfferLookup.LoadAsync(db, householdId, from, to, ct);
             var homeStoreId = await db.HouseholdStores.Where(h => h.HouseholdId == householdId && h.IsHomeStore)
                 .Select(h => (int?)h.StoreId).FirstOrDefaultAsync(ct);
             var ingredientNames = await db.Ingredients.ToDictionaryAsync(i => i.Id, i => i.Name, ct);
+            var pantry = await ManagePantry.LoadAsync(db, householdId, ct);
+            var byId = recipes.ToDictionary(x => x.Recipe.Id);
 
-            var ranked = MealScorer.Rank(recipes.Select(r => new MealScorer.Candidate(r.Id, r.Name, r.TotalMinutes,
-                r.IsChildFriendly,
+            var ranked = MealScorer.Rank(recipes.Select(x => x.Recipe).Select(r => new MealScorer.Candidate(r.Id, r.Name,
+                r.TotalMinutes, r.IsChildFriendly,
                 [.. r.MainIngredients.Select(m => new MealScorer.Main(m.Text,
                     m.IngredientId is { } id ? ingredientNames.GetValueOrDefault(id) : null,
                     [.. offers.ForItem(m.IngredientId, m.Text, null).Select(o => new MealScorer.Offer(
                         o.Id, o.StoreName, o.Heading, o.Price, o.LastValidDay, o.StoreId == homeStoreId))]))])));
 
-            return new Response(from, to, recipes.Count, [.. ranked.Take(q.Count).Select(s => new Suggestion(
-                s.Recipe.RecipeId, s.Recipe.Name, s.Recipe.TotalMinutes, s.Recipe.IsChildFriendly, s.Score, s.OnOffer,
-                s.Mains.Count, s.OfferTotal,
-                [.. s.Mains.Select(m => new MainDto(m.Text, m.Ingredient, m.BestOffer?.Store, m.BestOffer?.Price,
-                    m.BestOffer?.Heading, m.BestOffer?.LastValidDay))]))]);
+            // The saving in kroner decides (what the family asked for); the share of mains on offer breaks a tie.
+            var suggestions = ranked.Select(s =>
+            {
+                var (recipe, lastEaten) = byId[s.Recipe.RecipeId];
+                var saving = RecipeSavings.For(recipe.Ingredients.Select(i => new RecipeSavings.Line(i.Text, i.IngredientId,
+                    i.IngredientId is { } id ? ingredientNames.GetValueOrDefault(id) : null, i.IsMain)), offers, pantry);
+                return new Suggestion(s.Recipe.RecipeId, s.Recipe.Name, s.Recipe.TotalMinutes, s.Recipe.IsChildFriendly,
+                    s.Score, s.OnOffer, s.Mains.Count, s.OfferTotal,
+                    [.. s.Mains.Select(m => new MainDto(m.Text, m.Ingredient, m.BestOffer?.Store, m.BestOffer?.Price,
+                        m.BestOffer?.Heading, m.BestOffer?.LastValidDay))],
+                    saving.Saving, lastEaten);
+            }).OrderByDescending(s => s.Saving).ThenByDescending(s => s.Score).ToList();
+
+            return new Response(from, to, recipes.Count, [.. suggestions.Take(q.Count)]);
         }
     }
 }
