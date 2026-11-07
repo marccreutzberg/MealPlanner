@@ -142,6 +142,14 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<double>("Longitude")
                         .HasColumnType("float");
 
+                    b.Property<string>("MealWeekTemplate")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(7)
+                        .HasColumnType("nchar(7)")
+                        .HasDefaultValue("B121--2")
+                        .IsFixedLength();
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -149,6 +157,11 @@ namespace MealPlanner.Api.Common.Data.Migrations
 
                     b.Property<int>("RadiusMeters")
                         .HasColumnType("int");
+
+                    b.Property<int>("RepeatAfterDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(21);
 
                     b.Property<decimal>("ThirdStoreThreshold")
                         .HasPrecision(10, 2)
@@ -543,6 +556,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
 
                     b.Property<int>("HouseholdId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsBreadDay")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsChildFriendly")
                         .HasColumnType("bit");

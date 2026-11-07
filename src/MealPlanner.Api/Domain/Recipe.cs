@@ -13,6 +13,12 @@ public class Recipe
     public string? Method { get; set; }
     public List<RecipeIngredient> Ingredients { get; set; } = [];
 
+    /// <summary>
+    /// The household's rye bread day ("rugbrødsdag"): a fixed list of what is bought for it. Never suggested as a dish
+    /// and never "eaten too recently".
+    /// </summary>
+    public bool IsBreadDay { get; set; }
+
     /// <summary>The last day the dish went in the basket on its own, outside the meal plan.</summary>
     public DateOnly? LastCookedOn { get; set; }
 

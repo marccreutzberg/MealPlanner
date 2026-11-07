@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Domain;
@@ -12,8 +13,10 @@ namespace MealPlanner.Api.Common.Meals;
 /// </summary>
 public static class RecipeCatalog
 {
-    public sealed record Card(int Id, string Name, int TotalMinutes, bool IsChildFriendly, List<string> MainIngredients,
-        DateOnly? LastEaten, DateOnly? PlannedOn, decimal Saving, List<RecipeSavings.Hit> Offers);
+    /// <param name="MainKeys">The main ingredients as compared between dishes ("same meat twice"); not sent.</param>
+    public sealed record Card(int Id, string Name, int TotalMinutes, bool IsChildFriendly, bool IsBreadDay,
+        List<string> MainIngredients, DateOnly? LastEaten, DateOnly? PlannedOn, decimal Saving, List<RecipeSavings.Hit> Offers,
+        [property: JsonIgnore] List<string> MainKeys);
 
     /// <param name="from">First day of the offer period; the period is seven days.</param>
     public static async Task<List<Card>> LoadAsync(AppDbContext db, int householdId, DateOnly from, DateOnly today,
@@ -41,8 +44,10 @@ public static class RecipeCatalog
         var saving = RecipeSavings.For(recipe.Ingredients.Select(i => new RecipeSavings.Line(i.Text, i.IngredientId,
             i.IngredientId is { } id ? ingredientNames.GetValueOrDefault(id) : null, i.IsMain)), offers, pantry);
         DateOnly? planned = days.Where(d => d >= today).Order().FirstOrDefault() is var next && next != default ? next : null;
-        return new Card(recipe.Id, recipe.Name, recipe.TotalMinutes, recipe.IsChildFriendly,
+        return new Card(recipe.Id, recipe.Name, recipe.TotalMinutes, recipe.IsChildFriendly, recipe.IsBreadDay,
             [.. recipe.MainIngredients.Select(i => i.Text)], Recipe.LastEaten(days, recipe.LastCookedOn, today), planned,
-            saving.Saving, saving.Hits);
+            saving.Saving, saving.Hits,
+            [.. recipe.MainIngredients.Select(i => i.IngredientId is { } id && ingredientNames.TryGetValue(id, out var n)
+                ? Pantry.Key(n) : Pantry.Key(i.Text)).Distinct()]);
     }
 }

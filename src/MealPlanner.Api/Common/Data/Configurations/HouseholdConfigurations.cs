@@ -9,6 +9,8 @@ public class HouseholdConfiguration : IEntityTypeConfiguration<Household>
     public void Configure(EntityTypeBuilder<Household> b)
     {
         b.Property(x => x.Name).HasMaxLength(100);
+        b.Property(x => x.MealWeekTemplate).HasMaxLength(7).IsFixedLength().HasDefaultValue("B121--2");
+        b.Property(x => x.RepeatAfterDays).HasDefaultValue(21);
     }
 }
 

@@ -7,6 +7,8 @@ public static class MealPlansModule
         services.AddScoped<SaveMealPlan.Handler>();
         services.AddScoped<GetMealPlan.Handler>();
         services.AddScoped<AddMealPlanToList.Handler>();
+        services.AddScoped<MealSettings.Handler>();
+        services.AddScoped<SuggestWeek.Handler>();
         return services;
     }
 
@@ -18,6 +20,8 @@ public static class MealPlansModule
         GetMealPlan.Map(group);
         AddMealPlanToList.Map(group);
         ManagePantry.Map(group);
+        MealSettings.Map(group);
+        SuggestWeek.Map(group);
         return app;
     }
 }
