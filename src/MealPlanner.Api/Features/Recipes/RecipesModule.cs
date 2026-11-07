@@ -16,6 +16,7 @@ public static class RecipesModule
         AddRecipe.Map(group);
         SuggestMeals.Map(group);
         GetRecipes.Map(group);
+        DeleteRecipe.Map(group);
         return app;
     }
 }

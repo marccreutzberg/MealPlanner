@@ -13,6 +13,20 @@ public class Recipe
     public string? Method { get; set; }
     public List<RecipeIngredient> Ingredients { get; set; } = [];
 
+    /// <summary>The last day the dish went in the basket on its own, outside the meal plan.</summary>
+    public DateOnly? LastCookedOn { get; set; }
+
+    /// <summary>
+    /// The last day the household had the dish: a past day on the meal plan or <see cref="LastCookedOn"/>,
+    /// whichever is later. Null when never.
+    /// </summary>
+    public static DateOnly? LastEaten(IEnumerable<DateOnly> planDays, DateOnly? cookedOn, DateOnly today)
+    {
+        var fromPlan = planDays.Where(d => d <= today).DefaultIfEmpty().Max();
+        DateOnly? last = fromPlan == default ? null : fromPlan;
+        return cookedOn is { } c && c <= today && (last is null || c > last) ? c : last;
+    }
+
     /// <summary>Replaces everything but the identity, so Claude can correct a recipe by saving it again.</summary>
     public void Update(string name, int servings, int totalMinutes, bool isChildFriendly, string? method,
         IEnumerable<RecipeIngredient> ingredients)

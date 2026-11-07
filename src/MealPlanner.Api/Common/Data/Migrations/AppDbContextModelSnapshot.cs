@@ -547,6 +547,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<bool>("IsChildFriendly")
                         .HasColumnType("bit");
 
+                    b.Property<DateOnly?>("LastCookedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Method")
                         .HasColumnType("nvarchar(max)");
 

@@ -2,28 +2,24 @@ using System.Security.Claims;
 using MealPlanner.Api.Common.Auth;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Meals;
+using MealPlanner.Api.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Api.Features.Recipes;
 
-/// <summary>The household's recipes. GET /api/recipes and GET /api/recipes/{id}.</summary>
+/// <summary>
+/// The household's recipe collection: each dish with when it was last eaten, its next day on the plan and what it
+/// saves on the coming week's offers. GET /api/recipes and GET /api/recipes/{id}.
+/// </summary>
 public static class GetRecipes
 {
-    public sealed record Summary(int Id, string Name, int TotalMinutes, bool IsChildFriendly, List<string> MainIngredients);
-
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/recipes", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/recipes", async (ClaimsPrincipal user, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
-            var householdId = user.GetHouseholdId();
-            var recipes = await db.Recipes.AsNoTracking()
-                .Where(r => r.HouseholdId == householdId)
-                .OrderBy(r => r.Name)
-                .Select(r => new Summary(r.Id, r.Name, r.TotalMinutes, r.IsChildFriendly,
-                    r.Ingredients.Where(i => i.IsMain).Select(i => i.Text).ToList()))
-                .ToListAsync(ct);
-            return TypedResults.Ok(recipes);
+            var today = DanishTime.Today(clock);
+            return TypedResults.Ok(await RecipeCatalog.LoadAsync(db, user.GetHouseholdId(), today, today, ct));
         });
 
         app.MapGet("/api/recipes/{id:int}", async Task<Results<Ok<RecipeViews.RecipeDto>, NotFound>> (int id,
