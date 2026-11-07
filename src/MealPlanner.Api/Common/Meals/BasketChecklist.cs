@@ -37,8 +37,13 @@ public static class BasketChecklist
                 .Select(g =>
                 {
                     var first = g.First();
-                    var name = first.Ingredient ?? Capitalize(first.Text);
+                    // What the recipe says ("lasagneplader") rather than the ingredient it matched ("Pasta"), unless
+                    // dishes word it differently; then the ingredient names the line.
+                    var sameText = g.Select(s => IngredientMatcher.Normalize(s.Text)).Distinct().Count() == 1;
+                    var name = sameText || first.Ingredient is null ? Capitalize(first.Text) : first.Ingredient;
                     var basic = g.Select(s => pantry.Match(s.Text, s.Ingredient)).FirstOrDefault(b => b is not null);
+                    // By the line's own name only: that is what the list merges on ("Spaghetti" is not the "Pasta"
+                    // already there from the lasagne).
                     var onList = open.GetValueOrDefault(IngredientMatcher.Normalize(name));
                     return new Line(g.Key, name, Quantity.Sum(g.Select(s => s.Quantity)), [.. g.Select(s => s.Recipe).Distinct()],
                         g.Count(), basic, onList is not null, onList?.Quantity, basic is null);

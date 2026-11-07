@@ -51,6 +51,21 @@ public class BasketChecklistTests
     }
 
     [Fact]
+    public void The_line_keeps_the_recipe_wording_unless_dishes_word_it_differently()
+    {
+        BasketChecklist.Source Line(string recipe, string text) => new(recipe, text, "1 pakke", 37, "Pasta");
+
+        Assert.Equal("Lasagneplader", BasketChecklist.Build([Line("Lasagne", "lasagneplader")], Basics, []).Single().Name);
+        Assert.Equal("Pasta", BasketChecklist.Build([Line("Lasagne", "lasagneplader"), Line("Pasta", "spaghetti")], Basics, [])
+            .Single().Name);
+    }
+
+    [Fact]
+    public void Only_a_list_item_with_the_line_name_counts_as_on_the_list() =>
+        Assert.False(BasketChecklist.Build([new("Pasta", "spaghetti", null, 37, "Pasta")], Basics, [new("Pasta", "1 pakke")])
+            .Single().OnList);
+
+    [Fact]
     public void Without_choices_the_ticked_lines_are_added()
     {
         var lines = BasketChecklist.Build(TwoDays, Basics, []);

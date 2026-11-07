@@ -7,6 +7,7 @@ namespace MealPlanner.Api.Common.Meals;
 /// </summary>
 public static class WeekTemplate
 {
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Slot>))]
     public enum Slot { None, BreadDay, Dish1, Dish2 }
 
     public const string Default = "B121--2";
