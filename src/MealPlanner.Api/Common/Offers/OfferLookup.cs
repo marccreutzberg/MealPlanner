@@ -26,7 +26,10 @@ public sealed partial class OfferLookup
 
         /// <summary>For the planner and the savings.</summary>
         public StoreSelector.Offer ToPlannerOffer() =>
-            new(Id, StoreId, Heading, Price, PrePrice, IsEverydayPrice, LastValidDay, AppPrice, AppLabel, BuyCount);
+            new(Id, StoreId, Heading, Price, PrePrice, IsEverydayPrice, LastValidDay, AppPrice, AppLabel, BuyCount, Description);
+
+        /// <summary>How many of this offer's packages the amount takes: "10 stk." æg is one tray of ten.</summary>
+        public int Packs(string? quantity) => PackCount.For(quantity, Heading, Description);
 
         /// <summary>"Lidl Plus", "Netto+" or "medlemspris" when <see cref="EffectivePrice"/> is an app price.</summary>
         public string? AppLabel => AppPrice is null ? null : AppPrices.Label(StoreName);

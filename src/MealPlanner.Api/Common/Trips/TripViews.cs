@@ -42,7 +42,7 @@ public static class TripViews
     /// is shown only if it was bought. A finished trip shows the frozen copy.
     /// </summary>
     public static TripItemDto? ToItem(ShoppingTripItem item, bool active,
-        IReadOnlyDictionary<int, Category>? categories = null)
+        IReadOnlyDictionary<int, Category>? categories = null, OfferLookup? offers = null)
     {
         var live = active ? item.ShoppingListItem : null;
         if (active && live is null && !item.WasBought) return null;
@@ -55,7 +55,11 @@ public static class TripViews
                 category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel);
 
         // The amount may have changed on the list since the trip was made ("2 pk." + "2 pk." = "4 pk.").
-        var count = StoreSelector.PieceCount(live.Quantity);
+        // Counted in the offer's packages ("10 stk." æg is one tray) while the offer is still on; else the saved count
+        // holds until the amount changes.
+        var count = item.OfferId is { } offerId && offers?.Find(offerId) is { } offer ? offer.Packs(live.Quantity)
+            : live.Quantity == item.Quantity ? item.Count
+            : StoreSelector.PieceCount(live.Quantity);
         return new TripItemDto(item.Id, live.Id, live.Name, live.Variant, live.Quantity, live.Tag, live.IsBought,
             item.MovedByHand, item.OfferHeading, item.UnitPrice, count, item.UnitPrice * count, item.LastValidDay,
             category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel);
@@ -81,7 +85,7 @@ public static class TripViews
         var categories = await db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
         var offers = trip.IsActive ? await OfferLookup.LoadAsync(db, trip.HouseholdId, DanishTime.Today(TimeProvider.System), ct) : null;
         var items = trip.Items
-            .Select(i => (Item: i, Dto: ToItem(i, trip.IsActive, categories)))
+            .Select(i => (Item: i, Dto: ToItem(i, trip.IsActive, categories, offers)))
             .Where(x => x.Dto is not null)
             .Select(x => offers is null ? x : x with { Dto = x.Dto! with { StorePrices = StorePrices(x.Item.ShoppingListItem, offers) } })
             .ToList();

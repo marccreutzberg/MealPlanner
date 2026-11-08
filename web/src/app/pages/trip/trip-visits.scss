@@ -38,24 +38,25 @@ h2 {
   opacity: 0.85;
 }
 
-/* A department: its colour as a short bar, like the list's category bands but quieter inside a store. */
+/*
+ * A department: a full-width band tinted with its colour and a solid edge, so it reads as a break between departments
+ * and not as one more item. Quieter than the store band above it.
+ */
 h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   margin: 0;
-  padding: 6px 8px 0;
+  padding: 4px 8px 4px 12px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--department, var(--ink-soft)) 22%, var(--surface));
+  box-shadow: inset 4px 0 0 var(--department, var(--line));
+  color: var(--ink);
   font-size: 0.6875rem;
   font-weight: 800;
-  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
-  &::before {
-    content: '';
-    width: 3px;
-    height: 0.75rem;
-    border-radius: 2px;
-    background: var(--department, var(--line));
-  }
+h2 + h3 {
+  border-top: 0;
 }
 
 ul {
@@ -71,7 +72,8 @@ li {
   border-top: 1px solid var(--line);
 }
 
-h2 + ul li:first-child {
+h2 + ul li:first-child,
+h3 + ul li:first-child {
   border-top: 0;
 }
 

@@ -132,7 +132,7 @@ public sealed class TripService(AppDbContext db, TimeProvider clock)
         var oldStoreId = item.StoreId;
         var offer = context.Offers.ForItem(listItem.IngredientId, listItem.Name, listItem.Variant, listItem.Quantity)
             .FirstOrDefault(o => o.StoreId == storeId); // cheapest first
-        item.PlaceAt(storeId, offer?.Id, offer?.Heading, offer?.EffectivePrice, StoreSelector.PieceCount(listItem.Quantity),
+        item.PlaceAt(storeId, offer?.Id, offer?.Heading, offer?.EffectivePrice, offer?.Packs(listItem.Quantity) ?? StoreSelector.PieceCount(listItem.Quantity),
             offer?.LastValidDay, byHand: true, offer?.AppLabel);
         listItem.PlannedStoreId = storeId;
 

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Domain;
 
 namespace MealPlanner.Api.Common.Stores;
@@ -31,8 +32,11 @@ public static partial class StoreSelector
     /// <param name="Price">The price as printed, for <paramref name="BuyCount"/> pieces.</param>
     /// <param name="PrePrice">The normal price of one piece.</param>
     public sealed record Offer(int Id, int StoreId, string Heading, decimal Price, decimal? PrePrice, bool IsEverydayPrice,
-        DateOnly LastValidDay, decimal? AppPrice = null, string? AppLabel = null, int BuyCount = 1)
+        DateOnly LastValidDay, decimal? AppPrice = null, string? AppLabel = null, int BuyCount = 1, string? Description = null)
     {
+        /// <summary>How many of this offer's packages the amount takes: "10 stk." æg is one tray of ten.</summary>
+        public int Packs(string? quantity) => PackCount.For(quantity, Heading, Description);
+
         /// <summary>What the household pays for one piece: the app or member price when there is one.</summary>
         public decimal EffectivePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
     }
@@ -109,7 +113,7 @@ public static partial class StoreSelector
         decimal saving = 0;
         foreach (var (item, (store, offer), shared) in assigned)
         {
-            var count = PieceCount(item.Quantity);
+            var count = offer?.Packs(item.Quantity) ?? PieceCount(item.Quantity);
             byStore[store.Id].Add(new PlannedItem(item, offer, count, offer?.EffectivePrice * count));
             if (offer is not null && !shared) saving += Saving(offer) * count;
         }
@@ -145,7 +149,7 @@ public static partial class StoreSelector
             .Where(i => i.FlaggedStoreId is null)
             .Select(i => (Item: i, Offer: i.Offers.Where(o => storeIds.Contains(o.StoreId)).MinBy(o => o.EffectivePrice)))
             .Where(x => x.Offer is not null)
-            .Sum(x => Saving(x.Offer!) * PieceCount(x.Item.Quantity));
+            .Sum(x => Saving(x.Offer!) * x.Offer!.Packs(x.Item.Quantity));
     }
 
     /// <param name="skipOffers">Offers the item must not take (already used by a more specific item).</param>
