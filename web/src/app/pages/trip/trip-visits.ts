@@ -19,14 +19,17 @@ interface Department {
   selector: 'app-trip-visits',
   imports: [TranslatePipe],
   template: `
-    <div class="columns">
+    <!-- One store fills the width and its departments flow in two columns instead. -->
+    <div class="columns" [class.single]="visits().length === 1">
       @for (visit of visits(); track visit.storeId) {
         <section [style.--band]="visit.color" [style.--band-ink]="inkOn(visit.color)">
           <h2>
             <span>{{ visit.store }}</span>
             @if (visit.subtotal > 0) { <span class="subtotal">{{ 'trip.subtotal' | t: { amount: rounded(visit.subtotal) } }}</span> }
           </h2>
+          <div class="departments">
           @for (group of departments(visit); track group.name) {
+            <div class="department">
             @if (group.name) { <h3 [style.--department]="group.color">{{ group.name }}</h3> }
             <ul>
               @for (item of group.items; track item.id) {
@@ -57,9 +60,11 @@ interface Department {
                 </li>
               }
             </ul>
+            </div>
           } @empty {
             <p class="note">{{ 'trip.noItems' | t }}</p>
           }
+          </div>
         </section>
       }
     </div>
