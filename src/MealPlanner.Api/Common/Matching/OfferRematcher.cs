@@ -1,11 +1,12 @@
 using MealPlanner.Api.Common.Data;
+using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Api.Common.Matching;
 
 /// <summary>
-/// Re-runs the matcher on every offer that has not been mapped by hand.
-/// Used after a fetch and after a manual mapping has added a keyword.
+/// Re-runs the matcher on every Tjek offer that has not been mapped by hand.
+/// Used after a fetch and after a manual mapping has added a keyword. Local offers have a fixed ingredient.
 /// </summary>
 public static class OfferRematcher
 {
@@ -15,7 +16,7 @@ public static class OfferRematcher
     {
         var matcher = await IngredientMatcher.LoadAsync(db, householdId: null, ct);
         var offers = await db.Offers
-            .Where(o => !o.IsManuallyMapped)
+            .Where(o => o.Source == OfferSource.Tjek && !o.IsManuallyMapped)
             .Include(o => o.Ingredients)
             .ToListAsync(ct);
 

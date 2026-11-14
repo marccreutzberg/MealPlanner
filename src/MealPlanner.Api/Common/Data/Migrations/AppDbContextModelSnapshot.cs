@@ -327,6 +327,64 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.ToTable("ItemStorePreferences");
                 });
 
+            modelBuilder.Entity("MealPlanner.Api.Domain.LocalOffer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BuyCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("EndedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Heading")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("IngredientId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("LastConfirmedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal?>("PrePrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("StoreId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IngredientId");
+
+                    b.HasIndex("StoreId", "IngredientId");
+
+                    b.ToTable("LocalOffers");
+                });
+
             modelBuilder.Entity("MealPlanner.Api.Domain.MealPlan", b =>
                 {
                     b.Property<int>("Id")
@@ -408,6 +466,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<bool>("IsManuallyMapped")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("LocalOfferId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("MaxPerCustomer")
                         .HasColumnType("int");
 
@@ -422,11 +483,15 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<bool>("RequiresAppOrMembership")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<int>("StoreId")
                         .HasColumnType("int");
 
                     b.Property<string>("TjekId")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -438,8 +503,13 @@ namespace MealPlanner.Api.Common.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LocalOfferId")
+                        .IsUnique()
+                        .HasFilter("[LocalOfferId] IS NOT NULL");
+
                     b.HasIndex("TjekId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[TjekId] IS NOT NULL");
 
                     b.HasIndex("StoreId", "ValidTo");
 
@@ -1246,6 +1316,25 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Navigation("Store");
                 });
 
+            modelBuilder.Entity("MealPlanner.Api.Domain.LocalOffer", b =>
+                {
+                    b.HasOne("MealPlanner.Api.Domain.Ingredient", "Ingredient")
+                        .WithMany()
+                        .HasForeignKey("IngredientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MealPlanner.Api.Domain.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ingredient");
+
+                    b.Navigation("Store");
+                });
+
             modelBuilder.Entity("MealPlanner.Api.Domain.MealPlan", b =>
                 {
                     b.HasOne("MealPlanner.Api.Domain.Household", "Household")
@@ -1278,11 +1367,18 @@ namespace MealPlanner.Api.Common.Data.Migrations
 
             modelBuilder.Entity("MealPlanner.Api.Domain.Offer", b =>
                 {
+                    b.HasOne("MealPlanner.Api.Domain.LocalOffer", "LocalOffer")
+                        .WithMany()
+                        .HasForeignKey("LocalOfferId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MealPlanner.Api.Domain.Store", "Store")
                         .WithMany()
                         .HasForeignKey("StoreId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("LocalOffer");
 
                     b.Navigation("Store");
                 });

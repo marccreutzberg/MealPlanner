@@ -25,7 +25,9 @@ public sealed class OfferTools(IHttpContextAccessor http)
                  "buyCount pieces ('2 for 15': buyCount 2, piecePrice 7.50); prePrice is the normal price of one piece, " +
                  "from Tjek or the offer text (REMA's price above the quantity limit, 'Normalpris', 'Før-pris'). " +
                  "discountPercent is the discount on one piece when the normal price is known; isSmallDiscount (under " +
-                 "10 %) means the offer is no real saving.")]
+                 "10 %) means the offer is no real saving. isLocal marks a price in the local store that is not in the " +
+                 "chain's catalogue, entered with add_local_offer; a running one is an everyday price shown as valid " +
+                 "for the next 7 days.")]
     public async Task<SearchOffers.Response> SearchOffersAsync(
         SearchOffers.Handler handler,
         [Description("Free text in Danish. Leave empty to list offers.")] string? text = null,

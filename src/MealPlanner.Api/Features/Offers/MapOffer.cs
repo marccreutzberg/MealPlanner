@@ -39,6 +39,9 @@ public static class MapOffer
         {
             var offer = await db.Offers.Include(o => o.Ingredients).SingleOrDefaultAsync(o => o.Id == command.OfferId, ct);
             if (offer is null) return Error.NotFound($"Offer {command.OfferId} does not exist");
+            if (offer.Source == OfferSource.Local)
+                return Error.Invalid($"Offer {command.OfferId} is a local offer with a fixed ingredient. " +
+                                     "End it and add a new local offer with the right ingredient instead.");
 
             var names = command.Ingredients.Select(n => n.Trim()).Where(n => n.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();

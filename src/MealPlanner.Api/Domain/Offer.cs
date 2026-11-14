@@ -3,14 +3,34 @@ using System.Text.RegularExpressions;
 
 namespace MealPlanner.Api.Domain;
 
-/// <summary>An offer fetched from Tjek. Shared reference data, identified by the Tjek offer id.</summary>
+/// <summary>Where an offer row comes from.</summary>
+public enum OfferSource
+{
+    /// <summary>The chains' catalogues, fetched by <c>FetchOffersJob</c>.</summary>
+    Tjek,
+    /// <summary>A <see cref="LocalOffer"/> entered by hand, written by <c>MaterializeLocalOffersJob</c>.</summary>
+    Local,
+}
+
+/// <summary>
+/// An offer in a chain. Shared reference data. Tjek offers are identified by the Tjek offer id; local offers by
+/// their <see cref="LocalOffer"/>, and only the job that writes a source ever changes or deletes its rows.
+/// </summary>
 public partial class Offer
 {
     // Lidl's "Fast lav pris" runs for months; Kvickly's Christmas menus run ~12 weeks and are still campaigns.
     private static readonly TimeSpan EverydayPriceMinimumRun = TimeSpan.FromDays(120);
 
     public int Id { get; set; }
-    public string TjekId { get; set; } = "";
+    public OfferSource Source { get; set; } = OfferSource.Tjek;
+
+    /// <summary>Set for <see cref="OfferSource.Tjek"/> offers only.</summary>
+    public string? TjekId { get; set; }
+
+    /// <summary>Set for <see cref="OfferSource.Local"/> offers only.</summary>
+    public int? LocalOfferId { get; set; }
+    public LocalOffer? LocalOffer { get; set; }
+
     public int StoreId { get; set; }
     public Store Store { get; set; } = null!;
     public string Heading { get; set; } = "";
@@ -86,6 +106,34 @@ public partial class Offer
         if (PrePrice is { } pre && BuyCount > 1 && pre >= Price) PrePrice = decimal.Round(pre / BuyCount, 2);
         PrePrice ??= (bulk.Success ? OfferPricing.ParseAmount(bulk.Groups["price"].Value) : null)
                      ?? OfferPricing.NormalPrice(text);
+    }
+
+    /// <summary>
+    /// Copies a local offer as it stands on <paramref name="today"/>. Its ingredient is fixed, so the row counts as
+    /// mapped by hand and the matcher leaves it alone. A running offer is an everyday price, not a campaign.
+    /// </summary>
+    public void PublishLocal(LocalOffer local, DateOnly today)
+    {
+        Source = OfferSource.Local;
+        TjekId = null;
+        LocalOfferId = local.Id;
+        StoreId = local.StoreId;
+        Heading = local.Heading.Trim();
+        Description = string.IsNullOrWhiteSpace(local.Note) ? null : local.Note.Trim();
+        Price = local.Price;
+        PrePrice = local.PrePrice;
+        BuyCount = local.BuyCount;
+        AppPrice = null;
+        RequiresAppOrMembership = false;
+        MaxPerCustomer = null;
+
+        var (first, last) = local.PublishedDays(today);
+        ValidFrom = DanishTime.StartOf(first);
+        ValidTo = DanishTime.StartOf(last.AddDays(1));
+        IsEverydayPrice = local.IsRunning;
+
+        ReplaceIngredients([local.IngredientId]);
+        IsManuallyMapped = true;
     }
 
     /// <summary>Replaces automatic matches. Ignored once a person has mapped the offer.</summary>

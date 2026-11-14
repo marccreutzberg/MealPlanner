@@ -26,7 +26,7 @@ public static class SearchOffers
     public sealed record OfferDto(
         int Id, string Store, string Heading, string? Description, decimal Price, decimal? PrePrice,
         DateOnly ValidFrom, DateOnly ValidTo, bool IsEverydayPrice, bool RequiresAppOrMembership, int? MaxPerCustomer,
-        List<string> Ingredients, decimal? AppPrice, int BuyCount)
+        List<string> Ingredients, decimal? AppPrice, int BuyCount, bool IsLocal = false)
     {
         /// <summary>What one piece costs: 7,50 for "2 for 15", the app price when there is one.</summary>
         public decimal PiecePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
@@ -82,7 +82,8 @@ public static class SearchOffers
                 {
                     Dto = new OfferDto(o.Id, o.Store.Name, o.Heading, o.Description, o.Price, o.PrePrice,
                         default, default, o.IsEverydayPrice, o.RequiresAppOrMembership, o.MaxPerCustomer,
-                        o.Ingredients.Select(i => i.Ingredient.Name).ToList(), o.AppPrice, o.BuyCount),
+                        o.Ingredients.Select(i => i.Ingredient.Name).ToList(), o.AppPrice, o.BuyCount,
+                        o.Source == OfferSource.Local),
                     o.ValidFrom,
                     o.ValidTo,
                 })

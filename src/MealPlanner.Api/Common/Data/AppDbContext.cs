@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<IngredientAlias> IngredientAliases => Set<IngredientAlias>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<OfferIngredient> OfferIngredients => Set<OfferIngredient>();
+    public DbSet<LocalOffer> LocalOffers => Set<LocalOffer>();
     public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
     public DbSet<MealPlan> MealPlans => Set<MealPlan>();

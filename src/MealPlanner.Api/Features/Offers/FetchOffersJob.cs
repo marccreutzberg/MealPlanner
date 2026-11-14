@@ -4,6 +4,7 @@ using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Matching;
 using MealPlanner.Api.Common.Tjek;
 using MealPlanner.Api.Domain;
+using MealPlanner.Api.Features.LocalOffers;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Api.Features.Offers;
@@ -11,8 +12,11 @@ namespace MealPlanner.Api.Features.Offers;
 /// <summary>
 /// Fetches all offers for the households' active chains from Tjek, upserts them by Tjek id,
 /// deletes offers that expired more than 30 days ago and re-matches ingredients (spec 3.1-3.3).
+/// Only rows from <see cref="OfferSource.Tjek"/> are read, changed or deleted. Local offers are written by
+/// <see cref="MaterializeLocalOffersJob"/>, which is queued when the fetch is done.
 /// </summary>
-public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, TimeProvider clock, ILogger<FetchOffersJob> logger)
+public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, IBackgroundJobClient jobs, TimeProvider clock,
+    ILogger<FetchOffersJob> logger)
 {
     private const int KeepExpiredDays = 30;
 
@@ -32,9 +36,11 @@ public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, TimeProvide
         var (added, updated, duplicates) = await UpsertAsync(fetched.Offers, ct);
 
         var cutoff = clock.GetUtcNow().AddDays(-KeepExpiredDays);
-        var deleted = await db.Offers.Where(o => o.ValidTo < cutoff).ExecuteDeleteAsync(ct);
+        var deleted = await db.Offers.Where(o => o.Source == OfferSource.Tjek && o.ValidTo < cutoff).ExecuteDeleteAsync(ct);
 
         var match = await OfferRematcher.RematchAllAsync(db, ct);
+        // Also after a failed chain: running local offers are rolled forward every day.
+        MaterializeLocalOffersJob.Enqueue(jobs);
         logger.LogInformation(
             "Offers fetched: {Added} new, {Updated} updated, {Duplicates} duplicates skipped, {Deleted} expired deleted. " +
             "{WithIngredient} of {Total} offers have an ingredient ({Changed} matches changed)",
@@ -86,10 +92,11 @@ public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, TimeProvide
 
     private async Task<(int Added, int Updated, int Duplicates)> UpsertAsync(List<(Store Store, TjekOffer Offer)> fetched, CancellationToken ct)
     {
-        var existing = await db.Offers.ToDictionaryAsync(o => o.TjekId, ct);
+        var existing = await db.Offers.Where(o => o.Source == OfferSource.Tjek).ToDictionaryAsync(o => o.TjekId!, ct);
 
         // The same product can appear twice (catalogue and "spot") with different ids (spec 12.1). Tjek's price may
-        // have become the app price (Lidl, Coop), so both prices count as the one Tjek delivered.
+        // have become the app price (Lidl, Coop), so both prices count as the one Tjek delivered. Local offers are
+        // not looked at: a local price for the same product is another source and keeps its own row.
         var seen = existing.Values
             .SelectMany(o => new[] { o.Price, o.AppPrice ?? o.Price }.Select(p => DuplicateKey(o.StoreId, o.Heading, p, o.ValidFrom)))
             .ToHashSet();

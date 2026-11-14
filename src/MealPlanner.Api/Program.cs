@@ -5,6 +5,7 @@ using MealPlanner.Api.Common.Jobs;
 using MealPlanner.Api.Common.Web;
 using MealPlanner.Api.Features.ApiKeys;
 using MealPlanner.Api.Features.Auth;
+using MealPlanner.Api.Features.LocalOffers;
 using MealPlanner.Api.Features.MealPlans;
 using MealPlanner.Api.Features.Offers;
 using MealPlanner.Api.Features.Recipes;
@@ -24,6 +25,7 @@ builder.AddHangfireJobs();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOffers();
+builder.Services.AddLocalOffers();
 builder.Services.AddShoppingList();
 builder.Services.AddTrips();
 builder.Services.AddRecipes();
@@ -34,6 +36,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer()
     .WithHttpTransport()
     .WithTools<OfferTools>()
+    .WithTools<LocalOfferTools>()
     .WithTools<ShoppingListTools>()
     .WithTools<TripTools>()
     .WithTools<MealTools>();
@@ -53,10 +56,12 @@ app.UseAntiforgery();
 app.MapDefaultEndpoints();
 app.MapJobsDashboard();
 FetchOffersJob.Schedule(app.Services.GetRequiredService<IRecurringJobManager>());
+MaterializeLocalOffersJob.Schedule(app.Services.GetRequiredService<IRecurringJobManager>());
 
 app.MapAuth();
 app.MapApiKeys();
 app.MapOffers();
+app.MapLocalOffers();
 app.MapShoppingList();
 app.MapTrips();
 app.MapRecipes();
