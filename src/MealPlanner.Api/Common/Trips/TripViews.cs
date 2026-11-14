@@ -1,7 +1,6 @@
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Lists;
 using MealPlanner.Api.Common.Offers;
-using MealPlanner.Api.Common.Stores;
 using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;

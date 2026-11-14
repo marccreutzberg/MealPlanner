@@ -1,0 +1,26 @@
+using MealPlanner.Api.Common.Tjek;
+
+namespace MealPlanner.Api.Features.Offers;
+
+/// <summary>Fetching the chains' offers from Tjek, searching them and mapping them to ingredients.</summary>
+public static class OffersModule
+{
+    public static IServiceCollection AddOffers(this IServiceCollection services)
+    {
+        services.AddHttpClient<TjekClient>(c => c.BaseAddress = new Uri(TjekClient.BaseAddress));
+        services.AddScoped<FetchOffersJob>();
+        services.AddScoped<SearchOffers.Handler>();
+        services.AddScoped<MapOffer.Handler>();
+        services.AddScoped<AddIngredient.Handler>();
+        return services;
+    }
+
+    /// <summary>Each endpoint states its own authorization.</summary>
+    public static IEndpointRouteBuilder MapOffers(this IEndpointRouteBuilder app)
+    {
+        SearchOffers.Map(app);
+        MapOffer.Map(app);
+        AddIngredient.Map(app);
+        return app;
+    }
+}

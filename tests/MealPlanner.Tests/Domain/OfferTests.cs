@@ -20,9 +20,6 @@ public class OfferTests
 
         Assert.Equal(new DateOnly(2026, 10, 31), offer.FirstValidDay);
         Assert.Equal(new DateOnly(2026, 11, 6), offer.LastValidDay);
-        Assert.True(offer.IsValidOn(new DateOnly(2026, 11, 6)));
-        Assert.False(offer.IsValidOn(new DateOnly(2026, 11, 7)));
-        Assert.False(offer.IsValidOn(new DateOnly(2026, 10, 30)));
     }
 
     [Fact]

@@ -26,6 +26,7 @@ Either way, the package folder contains:
 | --- | --- |
 | `app/` | The published app (API + Angular). No .NET SDK or Node needed on the NUC. |
 | `install.ps1` | First install: IIS features, app pool, site on port 8080, firewall, settings template. |
+| `update.cmd` | Double-click to update: asks for administrator rights and runs `update.ps1`. |
 | `update.ps1` | New versions: takes the site offline, swaps the files, keeps the settings. |
 | `appsettings.Production.template.json` | Connection string and the two users; copied to the site by `install.ps1`. |
 

@@ -11,6 +11,4 @@ public class ItemSnooze
     public Household Household { get; set; } = null!;
     public string ItemName { get; set; } = "";
     public DateOnly Until { get; set; }
-
-    public bool IsActiveOn(DateOnly day) => day <= Until;
 }

@@ -96,8 +96,8 @@ public static class SearchOffers
                 {
                     Dto = c.Dto with
                     {
-                        ValidFrom = DanishTime.ToDate(c.ValidFrom),
-                        ValidTo = DanishTime.ToDate(c.ValidTo.AddSeconds(-1)),
+                        ValidFrom = Offer.FirstDay(c.ValidFrom),
+                        ValidTo = Offer.LastDay(c.ValidTo),
                     },
                     Score = string.IsNullOrWhiteSpace(query.Text)
                         ? 1

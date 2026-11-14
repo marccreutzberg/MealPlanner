@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Matching;
-using MealPlanner.Api.Common.Stores;
+using MealPlanner.Api.Common.Trips;
 using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -74,7 +74,7 @@ public sealed partial class OfferLookup
             .ToListAsync(ct);
 
         return new OfferLookup([.. rows.Select(r => new CurrentOffer(r.Id, r.StoreId, r.StoreName, r.Heading, r.Description,
-            r.Price, r.PrePrice, r.IsEverydayPrice, r.RequiresAppOrMembership, DanishTime.ToDate(r.ValidTo.AddSeconds(-1)),
+            r.Price, r.PrePrice, r.IsEverydayPrice, r.RequiresAppOrMembership, Offer.LastDay(r.ValidTo),
             r.IngredientIds, r.AppPrice, r.BuyCount))]);
     }
 

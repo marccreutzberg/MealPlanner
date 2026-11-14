@@ -2,7 +2,6 @@ using Hangfire;
 using MealPlanner.Api.Common.Auth;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Jobs;
-using MealPlanner.Api.Common.Tjek;
 using MealPlanner.Api.Common.Web;
 using MealPlanner.Api.Features.ApiKeys;
 using MealPlanner.Api.Features.Auth;
@@ -13,7 +12,6 @@ using MealPlanner.Api.Features.ShoppingList;
 using MealPlanner.Api.Features.Staples;
 using MealPlanner.Api.Features.Trips;
 using MealPlanner.Api.Mcp;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,11 +23,7 @@ builder.AddAuth();
 builder.AddHangfireJobs();
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddHttpClient<TjekClient>(c => c.BaseAddress = new Uri(TjekClient.BaseAddress));
-builder.Services.AddScoped<FetchOffersJob>();
-builder.Services.AddScoped<SearchOffers.Handler>();
-builder.Services.AddScoped<MapOffer.Handler>();
-builder.Services.AddScoped<AddIngredient.Handler>();
+builder.Services.AddOffers();
 builder.Services.AddShoppingList();
 builder.Services.AddTrips();
 builder.Services.AddRecipes();
@@ -60,16 +54,9 @@ app.MapDefaultEndpoints();
 app.MapJobsDashboard();
 FetchOffersJob.Schedule(app.Services.GetRequiredService<IRecurringJobManager>());
 
-Login.Map(app);
-Logout.Map(app);
-GetCurrentUser.Map(app);
-LoginPage.Map(app);
-SearchOffers.Map(app);
-MapOffer.Map(app);
-AddIngredient.Map(app);
-CreateApiKey.Map(app);
-ListApiKeys.Map(app);
-RevokeApiKey.Map(app);
+app.MapAuth();
+app.MapApiKeys();
+app.MapOffers();
 app.MapShoppingList();
 app.MapTrips();
 app.MapRecipes();

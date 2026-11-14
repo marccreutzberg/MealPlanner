@@ -1,5 +1,4 @@
 using MealPlanner.Api.Common.Data;
-using MealPlanner.Api.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Api.Common.Meals;

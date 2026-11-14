@@ -142,7 +142,7 @@ MCP-serveren ligger i API'et på `/mcp` (HTTP-transport). Hvert tool kalder den 
 | `finish_trip` | — | turen afsluttet og gemt som historik; antal varer der bliver på listen |
 | `map_offer` | tilbud-id, råvare | opdateret tilbud, nyt søgeord gemt |
 
-Alle tools er afgrænset til brugerens husstand. Handleture er beskrevet i `docs/superpowers/specs/2026-11-06-handleture-design.md`.
+Alle tools er afgrænset til brugerens husstand. Handleture er beskrevet i `docs/handleture-design.md`.
 
 ## 7. Arkitektur og teknik
 
@@ -182,6 +182,8 @@ Pakkeversioner, der blev brugt i prototypen (okt./nov. 2026): Aspire 13.6.4, EF 
 
 **Mappestruktur**
 
+Den oprindelige plan; den aktuelle struktur står i `README.md`.
+
 ```
 src/
   MealPlanner.AppHost/          Aspire orchestration
@@ -193,7 +195,7 @@ src/
       Tjek/                     TjekClient (the only class that knows the Tjek API)
       Matching/                 IngredientMatcher
       Search/                   FuzzySearch
-      Stores/                   StoreSelector (trip planning)
+      Trips/                    StoreSelector (trip planning)
       Meals/                    MealScorer
       Categories/               CategoryClassifier
     Features/
@@ -207,7 +209,7 @@ web/                            Angular PWA
 
 **Regler for genbrug på tværs af slices**
 
-- Domænelogik bor i entiteterne, fx `Offer.IsValidOn()` og `ShoppingListItem.MarkBought()`.
+- Domænelogik bor i entiteterne, fx `Offer.Update()` og `ShoppingListItem.MarkBought()`.
 - Ægte delt logik ligger i små klasser under `Common/`: `IngredientMatcher`, `FuzzySearch`, `StoreSelector`, `MealScorer`.
 - Slices kalder aldrig hinandens handlers. Har to slices brug for samme logik, flyttes den til `Common/`.
 - Kode, der bare ligner, må gerne være duplikeret.

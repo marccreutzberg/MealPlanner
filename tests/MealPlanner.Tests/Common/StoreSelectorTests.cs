@@ -1,8 +1,8 @@
-using MealPlanner.Api.Common.Stores;
+using MealPlanner.Api.Common.Trips;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using static MealPlanner.Api.Common.Stores.StoreSelector;
+using static MealPlanner.Api.Common.Trips.StoreSelector;
 
 namespace MealPlanner.Tests.Common;
 

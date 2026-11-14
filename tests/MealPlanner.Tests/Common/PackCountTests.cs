@@ -1,5 +1,5 @@
 using MealPlanner.Api.Common.Offers;
-using static MealPlanner.Api.Common.Stores.StoreSelector;
+using static MealPlanner.Api.Common.Trips.StoreSelector;
 
 namespace MealPlanner.Tests.Common;
 

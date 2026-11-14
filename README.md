@@ -17,6 +17,10 @@ In production the API runs in IIS on the NUC against its existing SQL Server.
   rhythm (median days between purchases, due at 80 %), with offer badges; "har nok" (button or swipe) hides one for
   half its rhythm without touching the history. MCP tool `suggest_staples`. Suggestions start once an item has been
   ticked off on at least three different days.
+- **After v1:** saved shopping trips (stores to visit, move an item, tick off, finish, archive; design in
+  `docs/handleture-design.md`), the recipe collection with a week suggestion and a basket checklist, the pantry,
+  and offer pricing: the normal price read from the offer text, "2 for 15" priced per piece, discounts under 10 %
+  counted as no saving, and trip amounts counted in the offer's own packs.
 
 ## Structure
 
@@ -25,34 +29,42 @@ src/
   MealPlanner.AppHost/          Aspire orchestration (local development only)
   MealPlanner.ServiceDefaults/  OpenTelemetry, health checks
   MealPlanner.Api/
-    Domain/                     Entities with behaviour (Offer validity, MealPlan days, Quantity: amounts that add up)
-    Common/Data/                AppDbContext, SeedData, migrations, startup migration
+    Domain/                     Entities with behaviour; Offer and OfferPricing read the offer text (normal price,
+                                "2 for", app prices), Quantity adds amounts up, DanishTime
+    Common/Data/                AppDbContext, entity configurations, SeedData, migrations, startup migration
     Common/Auth/                Identity + cookie, API key scheme, household claim, user seeding
     Common/Jobs/                Hangfire setup and dashboard protection
     Common/Tjek/                TjekClient (the only class that knows the Tjek API)
-    Common/Matching/            IngredientMatcher, OfferRematcher
+    Common/Matching/            IngredientMatcher, OfferRematcher, RecipeRelinker
     Common/Search/              FuzzySearch
     Common/Categories/          CategoryClassifier (starter dictionary of ~500 words in SeedData)
-    Common/Offers/              OfferLookup: today's offers for a shopping item
-    Common/Stores/              StoreSelector (trip planning) and TripText (spec 12.6 text, texts in resx)
+    Common/Offers/              OfferLookup (current offers for an item), PackageSize, PackCount, AppPrices
+    Common/Trips/               StoreSelector (which stores, spec 12.6), TripPlanner, TripService, TripViews,
+                                TripText (texts in resx)
     Common/Lists/               Shopping list views, ShoppingListWriter (adding items), PurchaseRhythm (staples)
-    Common/Meals/               MealScorer (spec 5.3), recipe and meal plan views
+    Common/Meals/               MealScorer (spec 5.3), recipe collection, week suggestion, basket checklist, pantry
     Common/Realtime/            SignalR hub that tells the household's phones the list changed
     Common/Results/             Result type shared by endpoints and MCP tools
     Common/Web/                 Serves the Angular app from wwwroot
-    Features/Auth/              Login, logout, current user, login page
-    Features/ApiKeys/           Create, list, revoke API keys
-    Features/Offers/            FetchOffersJob, SearchOffers, MapOffer
-    Features/ShoppingList/      GetList, AddItems, UpdateItem, SetBought, RemoveItems, SuggestItems, BuildTrip
-    Features/Recipes/           AddRecipe, GetRecipes, SuggestMeals
-    Features/MealPlans/         SaveMealPlan, GetMealPlan, AddMealPlanToList
-    Features/Staples/           GetStapleSuggestions, ManageStaples (snooze, pin, unpin)
+    Features/<Area>/            One file per endpoint (Handler + Map) and an <Area>Module that registers them:
+      Auth/                     Login, Logout, GetCurrentUser, LoginPage
+      ApiKeys/                  CreateApiKey, ListApiKeys, RevokeApiKey
+      Offers/                   FetchOffersJob, SearchOffers, MapOffer, AddIngredient
+      ShoppingList/             GetList, GetBought, AddItems, UpdateItem, SetBought, RemoveItems, SuggestItems
+      Trips/                    CreateTrip, GetTrip, ListTrips, ChangeTrip, AddTripItemsToList
+      Recipes/                  AddRecipe, GetRecipes, DeleteRecipe, SuggestMeals
+      MealPlans/                SaveMealPlan, GetMealPlan, AddMealPlanToList, SuggestWeek, ManagePantry, MealSettings
+      Staples/                  GetStapleSuggestions, ManageStaples (snooze, pin, unpin)
     Mcp/                        MCP tools calling the feature handlers
 tests/
-  MealPlanner.Tests/            xUnit: offers, Tjek parsing, matcher (spec 12.4), classifier, trip (spec 12.6),
-                                quantities (spec 5.5), meal scoring, meal plans and purchase rhythm
+  MealPlanner.Tests/            xUnit, folders mirroring the API (Domain/, Common/) plus Regression/ for the
+                                shopping test of 6/11
 web/                            Angular 22 PWA (builds into src/MealPlanner.Api/wwwroot)
+  src/app/core/                 Api, auth, list store, realtime, models (mirrors the API's DTOs)
+  src/app/pages/                list, offers, meals, trip, login
   src/app/i18n/da.json          Every Danish text in the app
+docs/handleture-design.md       Design of the saved shopping trips (Danish)
+deploy/                         Package build and IIS install/update scripts for the NUC (NUC-INSTALL.md)
 ```
 
 Tests: `dotnet test --project tests/MealPlanner.Tests`.
@@ -238,16 +250,14 @@ Cloudflare Tunnel (`cloudflared` as a Windows service) is the only way in from t
 
 ### Deploy a new version
 
-```bash
-dotnet publish src/MealPlanner.Api -c Release -o publish
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\build-package.ps1   # -> artifacts\MealPlanner-deploy
 ```
 
-Publishing also builds the Angular app (`npm ci` if needed, then `npm run build`) into `wwwroot`, so Node 24 must be
-active. Add `-p:SkipWebBuild=true` to publish only the API.
-
-Copy `publish\` to the NUC. To avoid locked DLLs, put an `app_offline.htm` in `C:\inetpub\MealPlanner` first,
-copy the files (never overwrite `appsettings.Production.json`), then delete `app_offline.htm`.
-Migrations run automatically when the app starts.
+The package build publishes the API and the Angular app (Node 24 must be active). Then double-click
+`artifacts\MealPlanner-deploy\update.cmd`: it asks for administrator rights, takes the site offline, swaps the files
+and keeps `appsettings.Production.json`. Migrations run automatically when the app starts. See
+`deploy/NUC-INSTALL.md` for the first install.
 
 ## Not built yet
 
@@ -255,8 +265,11 @@ All five phases of v1 are built. Not in v1 by design (spec 2): editing recipes i
 recipe import from URLs.
 
 Known gaps:
-- Prices are compared per package as printed. Kg prices ("pr. ½ kg", "Kg-pris maks.") and sizes are not normalised,
-  so a small Fanta can win over a 1,5 l bottle.
+- Prices are compared per package as printed (per piece for "2 for 15"). Kg prices ("pr. ½ kg", "Kg-pris maks.") and
+  sizes are not normalised across offers, so a small Fanta can win over a 1,5 l bottle.
+- A trip counts "4 stk." of an offer sold by weight as one pack: right for 16 pitabrød in a 420 g bag, too low for
+  4 tubs of risalamande.
+- Offers only on the shelf (not in the chains' catalogues on Tjek) are not in the app.
 - Decided not to call Claude Haiku for unknown words (spec 4, point 4). They land in "Andet"; moving one in the app,
   or letting Claude Desktop go through "Andet" with `get_shopping_list` and `update_shopping_list_item(categoryId)`,
   saves a learned rule so the word lands right next time.

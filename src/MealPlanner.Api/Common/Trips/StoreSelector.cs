@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Domain;
 
-namespace MealPlanner.Api.Common.Stores;
+namespace MealPlanner.Api.Common.Trips;
 
 /// <summary>
 /// Plans the shopping trip (spec 4, "Butiksplan" and 12.5): the home store is always visited, the stop that saves

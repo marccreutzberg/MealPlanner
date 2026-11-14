@@ -63,8 +63,7 @@
     "pin": "Altid med – foreslå den, når den mangler på listen",
     "save": "Gem",
     "delete": "Slet vare",
-    "cancel": "Annuller",
-    "offerCount": "{count} tilbud i dag"
+    "cancel": "Annuller"
   },
   "offers": {
     "title": "Tilbud",
@@ -97,10 +96,8 @@
     "noDish": "Ingen ret",
     "minutes": "{count} min.",
     "childFriendly": "Børnevenlig",
-    "servings": "{count} pers.",
     "ingredients": "Ingredienser",
     "method": "Sådan gør du",
-    "main": "hovedingrediens",
     "empty": "Ingen retter for ugen endnu. Tryk på »Foreslå ugen« eller på en dag.",
     "added": "{count} varer er lagt på listen.",
     "alreadyOnList": "Ugens retter er allerede på listen.",
@@ -134,7 +131,6 @@
     "emptyRecipes": "Ingen retter endnu. Bed Claude om at gemme jeres retter, så samles de her.",
     "noMatch": "Ingen retter passer.",
     "putOnDay": "Sæt på dag",
-    "putOnDayTitle": "Sæt {name} på",
     "putOnDayHint": "I uge {number}. Dagens ret bliver erstattet.",
     "delete": "Slet ret",
     "deleteConfirm": "Slet {name}? Den fjernes også fra madplanen.",
@@ -193,7 +189,6 @@
     "current": "nu",
     "noOffer": "intet tilbud",
     "cheapest": "billigst",
-    "otherDepartment": "Andet",
     "finish": "Afslut tur",
     "finished": "Turen er afsluttet. {count} varer bliver på listen.",
     "history": "Tidligere ture",
@@ -204,7 +199,6 @@
     "select": "Vælg {name}",
     "toList": "Læg på listen ({count})",
     "addedToList": "{count} varer er lagt på listen.",
-    "back": "Tilbage til turen",
     "notBought": "Ikke købt"
   },
   "tag": {
@@ -214,7 +208,6 @@
     "buyCount": "stk. ved {count}"
   },
   "errors": {
-    "generic": "Det lykkedes ikke. Prøv igen.",
-    "offline": "Ingen forbindelse til serveren."
+    "generic": "Det lykkedes ikke. Prøv igen."
   }
 }

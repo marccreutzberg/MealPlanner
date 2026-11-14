@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
 using MealPlanner.Api.Common.Offers;
-using MealPlanner.Api.Common.Stores;
 using MealPlanner.Api.Common.Trips;
 using MealPlanner.Api.Domain;
 using MealPlanner.Api.Features.ShoppingList;
@@ -10,9 +9,9 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Offer = MealPlanner.Api.Domain.Offer;
-using PlanOffer = MealPlanner.Api.Common.Stores.StoreSelector.Offer;
-using PlanItem = MealPlanner.Api.Common.Stores.StoreSelector.Item;
-using PlanStore = MealPlanner.Api.Common.Stores.StoreSelector.Store;
+using PlanOffer = MealPlanner.Api.Common.Trips.StoreSelector.Offer;
+using PlanItem = MealPlanner.Api.Common.Trips.StoreSelector.Item;
+using PlanStore = MealPlanner.Api.Common.Trips.StoreSelector.Store;
 
 namespace MealPlanner.Tests.Regression;
 

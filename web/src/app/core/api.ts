@@ -26,10 +26,6 @@ export class Api {
     return firstValueFrom(this.http.post<void>('/api/auth/login', { email, password, rememberMe: true }));
   }
 
-  logout() {
-    return firstValueFrom(this.http.post<void>('/api/auth/logout', {}));
-  }
-
   list() {
     return firstValueFrom(this.http.get<ShoppingList>('/api/shopping-list'));
   }

@@ -1,4 +1,3 @@
-using MealPlanner.Api.Common.Lists;
 using static MealPlanner.Api.Common.Lists.PurchaseRhythm;
 
 namespace MealPlanner.Tests.Common;

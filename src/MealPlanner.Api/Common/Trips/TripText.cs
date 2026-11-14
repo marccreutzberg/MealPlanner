@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Localization;
 
-namespace MealPlanner.Api.Common.Stores;
+namespace MealPlanner.Api.Common.Trips;
 
 /// <summary>
 /// The trip as plain text for Notes or a message (spec 12.6): one heading per store, sub-headings per department in

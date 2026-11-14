@@ -1,5 +1,4 @@
 using MealPlanner.Api.Common.Offers;
-using MealPlanner.Api.Common.Stores;
 using MealPlanner.Api.Domain;
 
 namespace MealPlanner.Api.Common.Trips;

@@ -2,7 +2,7 @@ using MealPlanner.Api.Common.Trips;
 
 namespace MealPlanner.Api.Features.Trips;
 
-/// <summary>Saved shopping trips (design docs/superpowers/specs/2026-11-06-handleture-design.md).</summary>
+/// <summary>Saved shopping trips (design docs/handleture-design.md).</summary>
 public static class TripsModule
 {
     public static IServiceCollection AddTrips(this IServiceCollection services)

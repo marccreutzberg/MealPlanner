@@ -41,16 +41,18 @@ public partial class Offer
 
     public List<OfferIngredient> Ingredients { get; set; } = [];
 
-    public DateOnly FirstValidDay => DanishTime.ToDate(ValidFrom);
+    public DateOnly FirstValidDay => FirstDay(ValidFrom);
 
-    // Tjek ends offers at 23:59:59 local time, the spec describes local midnight; one second back covers both.
-    public DateOnly LastValidDay => DanishTime.ToDate(ValidTo.AddSeconds(-1));
+    public DateOnly LastValidDay => LastDay(ValidTo);
 
-    public bool IsValidOn(DateOnly day) => FirstValidDay <= day && day <= LastValidDay;
+    /// <summary>The Danish day an offer starts, for queries that read <see cref="ValidFrom"/> without the entity.</summary>
+    public static DateOnly FirstDay(DateTimeOffset validFrom) => DanishTime.ToDate(validFrom);
 
-    public bool IsValidWithin(DateOnly from, DateOnly to) => FirstValidDay <= to && from <= LastValidDay;
-
-    public bool IsExpiredLongerThan(DateOnly today, int days) => LastValidDay.AddDays(days) < today;
+    /// <summary>
+    /// The last Danish day of an offer. Tjek ends offers at 23:59:59 local time, the spec describes local midnight;
+    /// one second back covers both.
+    /// </summary>
+    public static DateOnly LastDay(DateTimeOffset validTo) => DanishTime.ToDate(validTo.AddSeconds(-1));
 
     /// <summary>Copies the fetched values and derives the conditions written in the offer text.</summary>
     public void Update(string heading, string? description, decimal price, decimal? prePrice,

@@ -8,8 +8,8 @@ using ModelContextProtocol.Server;
 
 namespace MealPlanner.Tests.Common;
 
-/// <summary>Findings from the review of saved trips.</summary>
-public class TripReviewFixTests
+/// <summary>Saved trips: no item twice, live amounts on an active trip, and Claude asks before replacing a trip.</summary>
+public class TripSafeguardTests
 {
     [Fact]
     public void A_list_item_is_on_a_trip_at_most_once()

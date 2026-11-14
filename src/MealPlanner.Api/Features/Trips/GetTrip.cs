@@ -2,7 +2,6 @@ using System.Security.Claims;
 using MealPlanner.Api.Common.Auth;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Results;
-using MealPlanner.Api.Common.Stores;
 using MealPlanner.Api.Common.Trips;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Localization;
