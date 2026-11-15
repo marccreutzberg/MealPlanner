@@ -41,8 +41,11 @@ public static partial class StoreSelector
         public decimal EffectivePrice => OfferPricing.PerPiece(AppPrice ?? Price, BuyCount);
     }
 
+    /// <param name="ChosenOfferId">An offer chosen by hand in the flagged store; it is used as long as it is in <paramref name="Offers"/>.</param>
+    /// <param name="NoOffer">"Intet tilbud" chosen by hand: the item goes to the flagged store without an offer.</param>
     public sealed record Item(int Id, string Name, string? Variant, string? Quantity, string? Tag, int? FlaggedStoreId,
-        bool IsBought, List<Offer> Offers, string? Category = null, int CategorySort = int.MaxValue);
+        bool IsBought, List<Offer> Offers, string? Category = null, int CategorySort = int.MaxValue,
+        int? ChosenOfferId = null, bool NoOffer = false);
 
     public sealed record PlannedItem(Item Item, Offer? Offer, int Count, decimal? LinePrice);
 
@@ -159,9 +162,12 @@ public static partial class StoreSelector
         {
             // Choose always visits flagged stores; on a saved trip without that store the item goes home.
             var flaggedStore = visitable.FirstOrDefault(s => s.Id == flagged);
-            return flaggedStore is null
-                ? (home, null)
-                : (flaggedStore, item.Offers.Where(o => o.StoreId == flagged && !skipOffers.Contains(o.Id)).MinBy(o => o.EffectivePrice));
+            if (flaggedStore is null) return (home, null);
+            if (item.NoOffer) return (flaggedStore, null);
+            // A choice made by hand wins over price and over the generic/specific sharing rule.
+            if (item.ChosenOfferId is { } chosenId && item.Offers.FirstOrDefault(o => o.Id == chosenId) is { } chosen)
+                return (flaggedStore, chosen);
+            return (flaggedStore, item.Offers.Where(o => o.StoreId == flagged && !skipOffers.Contains(o.Id)).MinBy(o => o.EffectivePrice));
         }
 
         var ids = visitable.Select(s => s.Id).ToHashSet();

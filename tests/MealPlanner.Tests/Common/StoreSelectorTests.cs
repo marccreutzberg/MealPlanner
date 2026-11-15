@@ -96,6 +96,28 @@ public class StoreSelectorTests
     }
 
     [Fact]
+    public void Offer_chosen_by_hand_wins_over_a_cheaper_one()
+    {
+        var cup = At(Lidl, 6.99m);
+        var tub = At(Lidl, 19.95m);
+        var skyr = I("Skyr", flag: Lidl.Id, offers: [cup, tub]) with { ChosenOfferId = tub.Id };
+
+        var placed = Choose(Stores, [skyr], 50m).Visits.SelectMany(v => v.Items).Single();
+
+        Assert.Equal(tub, placed.Offer);
+    }
+
+    [Fact]
+    public void No_offer_chosen_by_hand_goes_to_its_store_without_an_offer()
+    {
+        var skyr = I("Skyr", flag: Kvickly.Id, offers: [At(Kvickly, 18m), At(Lidl, 19.95m)]) with { NoOffer = true };
+
+        var visit = Choose(Stores, [skyr], 50m).Visits.Single(v => v.Items.Count > 0);
+
+        Assert.Equal((Kvickly, null), (visit.Store, visit.Items[0].Offer));
+    }
+
+    [Fact]
     public void Distribute_uses_only_chosen_stores_plus_home()
     {
         var items = new List<Item>

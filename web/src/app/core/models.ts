@@ -7,7 +7,8 @@ export interface CurrentUser {
   householdName: string;
 }
 
-export type FlagSource = 'Manual' | 'Offer' | 'Preference';
+/** 'Offer': an offer chosen for the item; 'NoOffer': "Intet tilbud" chosen by hand. */
+export type FlagSource = 'Manual' | 'Offer' | 'Preference' | 'NoOffer';
 
 export interface OfferBadge {
   offerId: number;
@@ -178,6 +179,43 @@ export interface TripItem {
   /** The item's best offer today per store, for "Flyt til" (active trips only). */
   storePrices: TripStorePrice[] | null;
   lastValidDay: string | null;
+  /** The offer the line is placed on, if any. */
+  offerId: number | null;
+}
+
+/** One offer a list item can be bought on ("Vælg tilbud"). price is for one piece, with the app when there is one. */
+export interface ItemOffer {
+  offerId: number;
+  storeId: number;
+  store: string;
+  storeColor: string;
+  heading: string;
+  description: string | null;
+  price: number;
+  appLabel: string | null;
+  requiresAppOrMembership: boolean;
+  buyCount: number;
+  /** As written in the offer: "1 kg", "125-150 g". */
+  size: string | null;
+  /** Price per kilo or litre (unitPriceUnit 'kg' or 'l'). */
+  unitPrice: number | null;
+  unitPriceUnit: string | null;
+  firstValidDay: string | null;
+  lastValidDay: string;
+  isEverydayPrice: boolean;
+  /** The offer the item uses now on the list. */
+  isCurrent: boolean;
+}
+
+/** The item's offers, cheapest per kilo first; choice says who chose: the app or a person. */
+export interface ItemOffers {
+  itemId: number;
+  name: string;
+  quantity: string | null;
+  variant: string | null;
+  choice: 'Automatic' | 'Offer' | 'NoOffer';
+  storeId: number | null;
+  offers: ItemOffer[];
 }
 
 export interface TripVisit {

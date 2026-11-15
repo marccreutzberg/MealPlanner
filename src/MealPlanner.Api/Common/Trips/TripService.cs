@@ -134,6 +134,8 @@ public sealed class TripService(AppDbContext db, TimeProvider clock)
         item.PlaceAt(storeId, offer?.Id, offer?.Heading, offer?.EffectivePrice, offer?.Packs(listItem.Quantity) ?? StoreSelector.PieceCount(listItem.Quantity),
             offer?.LastValidDay, byHand: true, offer?.AppLabel);
         listItem.PlannedStoreId = storeId;
+        // Moved away from the offer chosen for it: the move wins, the choice goes.
+        if (listItem.HasOfferChoice && listItem.FlaggedStoreId != storeId) listItem.ClearFlag();
 
         if (trip.Stores.All(s => s.StoreId != storeId)) trip.Stores.Add(new ShoppingTripStore { StoreId = storeId });
         // A store left without items leaves the trip (the home store always stays).
@@ -142,6 +144,30 @@ public sealed class TripService(AppDbContext db, TimeProvider clock)
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// After the item's offer was chosen (or set back to automatic) on the list: puts its line on the active trip where
+    /// the choice says, with that offer. The chosen store joins the trip; a store left without items leaves it.
+    /// Does nothing when there is no active trip or the item is not on it. Saves.
+    /// </summary>
+    public async Task FollowOfferChoiceAsync(int householdId, ShoppingListItem listItem, CancellationToken ct)
+    {
+        var trip = await FindActiveAsync(householdId, ct);
+        var tripItem = trip?.Items.FirstOrDefault(i => i.ShoppingListItemId == listItem.Id);
+        if (trip is null || tripItem is null) return;
+
+        var context = await LoadContextAsync(householdId, ct);
+        var oldStoreId = tripItem.StoreId;
+        var plannerItem = TripPlanner.ToPlannerItem(listItem, context.Offers, null);
+        if (plannerItem.FlaggedStoreId is { } storeId && trip.Stores.All(s => s.StoreId != storeId))
+            trip.Stores.Add(new ShoppingTripStore { StoreId = storeId });
+
+        var plan = StoreSelector.Distribute(context.Stores, [.. trip.Stores.Select(s => s.StoreId)], [plannerItem]);
+        Place(plan, [tripItem], keepMoved: false);
+        if (oldStoreId != tripItem.StoreId && oldStoreId != context.HomeId && trip.Items.All(i => i.StoreId != oldStoreId))
+            trip.Stores.RemoveAll(s => s.StoreId == oldStoreId);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>Takes list items added after the trip was made along, on the stores already on the trip.</summary>

@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
-  BasketAdded, BasketChecklist, BasketChoice, BoughtPage, CurrentUser, ItemUpdate, ListItem, MealPlan, MealSettings, NewItem,
+  BasketAdded, BasketChecklist, BasketChoice, BoughtPage, CurrentUser, ItemOffers, ItemUpdate, ListItem, MealPlan, MealSettings, NewItem,
   OfferSearch, Period, Recipe, RecipeCard, ShoppingList, StapleSuggestion, Suggestion, Trip, TripPage, WeekProposal,
 } from './models';
 
@@ -45,6 +45,16 @@ export class Api {
 
   setBought(id: number, bought: boolean, storeId?: number) {
     return firstValueFrom(this.http.post<boolean>(`/api/shopping-list/items/${id}/bought`, { bought, storeId }));
+  }
+
+  /** The offers valid today that fit the item, cheapest per kilo or litre first. */
+  itemOffers(id: number) {
+    return firstValueFrom(this.http.get<ItemOffers>(`/api/shopping-list/items/${id}/offers`));
+  }
+
+  /** An offer id, "intet tilbud" (noOffer) or neither: back to the app's choice. */
+  chooseItemOffer(id: number, offerId: number | null, noOffer = false) {
+    return firstValueFrom(this.http.put<ItemOffers>(`/api/shopping-list/items/${id}/offer`, { offerId, noOffer }));
   }
 
   deleteItem(id: number) {

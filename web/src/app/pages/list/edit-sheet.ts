@@ -124,7 +124,8 @@ export class EditSheet {
     };
     if (this.categoryId !== null && this.categoryId !== item.categoryId) update.categoryId = this.categoryId;
     if (this.storeId === null) update.clearFlag = item.flag !== null;
-    else if (this.storeId !== item.flag?.storeId || item.flag?.source !== 'Manual') update.flaggedStoreId = this.storeId;
+    // Saving the same store keeps an offer chosen by hand ('Offer', 'NoOffer'); a standing choice becomes a manual flag.
+    else if (this.storeId !== item.flag?.storeId || item.flag?.source === 'Preference') update.flaggedStoreId = this.storeId;
     try {
       await this.store.update(item.id, update);
       if (this.pinned !== item.isPinned) await this.store.setPinned(update.name!, this.pinned, update.quantity || null);

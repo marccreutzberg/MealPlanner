@@ -22,8 +22,11 @@ public static class DatabaseStartup
             {
                 await using var scope = app.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();
                 await db.Database.MigrateAsync(ct);
                 logger.LogInformation("Database migrated and seeded");
+                if (pending.Any(m => m.EndsWith("_" + UnitPriceMigration, StringComparison.Ordinal)))
+                    await BackfillUnitPricesAsync(db, logger, ct);
                 return;
             }
             catch (SqlException ex) when (attempt < MaxAttempts)
@@ -32,5 +35,20 @@ public static class DatabaseStartup
                 await Task.Delay(RetryDelay, ct);
             }
         }
+    }
+
+    private const string UnitPriceMigration = "OfferUnitPrice";
+
+    /// <summary>
+    /// Offers written before unit prices existed get theirs once, right after the migration that adds the columns,
+    /// so they compare by price per kilo at once instead of after the next fetch.
+    /// </summary>
+    private static async Task BackfillUnitPricesAsync(AppDbContext db, ILogger logger, CancellationToken ct)
+    {
+        var offers = await db.Offers.ToListAsync(ct);
+        foreach (var offer in offers) offer.SetUnitPrice();
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Unit prices worked out for {Count} offers, {Known} with a price per kilo or litre",
+            offers.Count, offers.Count(o => o.UnitPrice is not null));
     }
 }

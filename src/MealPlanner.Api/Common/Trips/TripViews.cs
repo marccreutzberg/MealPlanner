@@ -16,7 +16,7 @@ public static class TripViews
     public sealed record TripItemDto(int Id, int? ItemId, string Name, string? Variant, string? Quantity, string? Tag,
         bool IsBought, bool MovedByHand, string? OfferHeading, decimal? UnitPrice, int Count, decimal? LinePrice,
         DateOnly? LastValidDay, string? Category = null, string? CategoryColor = null, int CategorySort = int.MaxValue,
-        string? PriceLabel = null, List<StorePriceDto>? StorePrices = null);
+        string? PriceLabel = null, List<StorePriceDto>? StorePrices = null, int? OfferId = null);
 
     /// <summary>The item's best offer today in one store, for choosing where to move it ("Flyt til").</summary>
     public sealed record StorePriceDto(int StoreId, decimal Price, string? AppLabel);
@@ -51,7 +51,7 @@ public static class TripViews
         if (live is null)
             return new TripItemDto(item.Id, null, item.Name, item.Variant, item.Quantity, item.Tag, item.WasBought,
                 item.MovedByHand, item.OfferHeading, item.UnitPrice, item.Count, item.LinePrice, item.LastValidDay,
-                category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel);
+                category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel, OfferId: item.OfferId);
 
         // The amount may have changed on the list since the trip was made ("2 pk." + "2 pk." = "4 pk.").
         // Counted in the offer's packages ("10 stk." æg is one tray) while the offer is still on; else the saved count
@@ -61,7 +61,7 @@ public static class TripViews
             : StoreSelector.PieceCount(live.Quantity);
         return new TripItemDto(item.Id, live.Id, live.Name, live.Variant, live.Quantity, live.Tag, live.IsBought,
             item.MovedByHand, item.OfferHeading, item.UnitPrice, count, item.UnitPrice * count, item.LastValidDay,
-            category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel);
+            category?.Name, category?.Color, category?.SortOrder ?? int.MaxValue, item.PriceLabel, OfferId: item.OfferId);
     }
 
     /// <summary>Open items on the household's list that are not on the trip.</summary>

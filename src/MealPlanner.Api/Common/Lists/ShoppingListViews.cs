@@ -66,14 +66,16 @@ public static class ShoppingListViews
     public static ItemDto ToDto(ShoppingListItem item, OfferLookup offers, IReadOnlyDictionary<int, StoreDto> stores,
         IReadOnlyDictionary<int, string> ingredientNames, bool isPinned = false)
     {
-        var candidates = offers.ForItem(item.IngredientId, item.Name, item.Variant, item.Quantity);
-        var flaggedOffer = item.OfferId is { } offerId ? offers.Find(offerId) : null;
-        var best = item.FlaggedStoreId is { } flagged
-            ? flaggedOffer ?? candidates.FirstOrDefault(o => o.StoreId == flagged)
-            : candidates.FirstOrDefault();
+        var choice = OfferChoice.Of(item, offers);
+        var candidates = OfferChoice.Candidates(item, offers, choice);
+        var best = choice.NoOffer ? null
+            : choice.Offer ?? (choice.StoreId is { } flagged
+                ? candidates.FirstOrDefault(o => o.StoreId == flagged)
+                : candidates.FirstOrDefault());
 
-        StoreFlag? flag = item.FlaggedStoreId is { } storeId && stores.TryGetValue(storeId, out var store)
-            ? new StoreFlag(storeId, store.Name, item.FlagSource ?? StoreFlagSource.Manual, flaggedOffer?.LastValidDay)
+        // An offer chosen by hand that has run out shows as no flag: the automatic choice is back.
+        StoreFlag? flag = choice.StoreId is { } storeId && stores.TryGetValue(storeId, out var store)
+            ? new StoreFlag(storeId, store.Name, item.FlagSource ?? StoreFlagSource.Manual, choice.Offer?.LastValidDay)
             : null;
 
         return new ItemDto(item.Id, item.Name, item.Quantity, item.Variant, item.Tag, item.CategoryId,

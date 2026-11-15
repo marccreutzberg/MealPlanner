@@ -7,7 +7,7 @@ import { ListStore } from '../../core/list-store';
 import { Trip, TripItem, TripVisit } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { TranslatePipe, translate } from '../../i18n/t.pipe';
-import { MoveSheet } from './move-sheet';
+import { MoveSheet, OfferChosen } from './move-sheet';
 import { StoresSheet } from './stores-sheet';
 import { TripVisits } from './trip-visits';
 
@@ -73,7 +73,8 @@ import { TripVisits } from './trip-visits';
     </main>
 
     <app-stores-sheet [trip]="choosingStores() ? trip() : null" (saved)="saveStores($event)" (closed)="choosingStores.set(false)" />
-    <app-move-sheet [item]="moving()" [trip]="trip()" (moved)="move($event)" (closed)="moving.set(null)" />
+    <app-move-sheet [item]="moving()" [trip]="trip()" (moved)="move($event)" (chosen)="chooseOffer($event)"
+                    (closed)="moving.set(null)" />
   `,
   styleUrl: './trip-page.scss',
 })
@@ -148,6 +149,17 @@ export class TripPage implements OnInit {
     const item = this.moving()!;
     this.moving.set(null);
     return this.run(async () => this.trip.set(await this.api.moveTripItem(this.trip()!.id, item.id, storeId)));
+  }
+
+  /** The item moves under the chosen offer's store; the list follows. */
+  protected chooseOffer(choice: OfferChosen): Promise<void> {
+    const item = this.moving()!;
+    this.moving.set(null);
+    return this.run(async () => {
+      await this.api.chooseItemOffer(item.itemId!, choice.offerId, choice.noOffer);
+      this.trip.set(await this.api.activeTrip());
+      void this.list.reload();
+    });
   }
 
   protected addNewItems(): Promise<void> {

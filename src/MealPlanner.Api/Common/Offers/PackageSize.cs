@@ -37,6 +37,17 @@ public readonly partial record struct PackageSize(bool IsVolume, decimal Min, de
         return new PackageSize(isVolume, min, max);
     }
 
+    /// <summary>The first size as written, for showing ("1 kg", "125-150 g", "1000 g"), or null.</summary>
+    public static string? TextOf(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        var match = SizeText().Match(text);
+        return match.Success ? Spaces().Replace(match.Value.Trim(), " ") : null;
+    }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
     private static decimal Number(string text) => decimal.Parse(text.Replace(',', '.'), CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"(?<![\d/.,])(?<min>\d+(?:[.,]\d+)?)(?:\s*-\s*(?<max>\d+(?:[.,]\d+)?))?\s*(?<unit>ml|cl|dl|ltr|liter|l|kg|g)\b",

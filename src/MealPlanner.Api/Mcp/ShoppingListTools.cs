@@ -67,6 +67,33 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
             new UpdateItem.Command(itemId, name, quantity, variant, tag, categoryId, storeId, clearFlag, rememberStore),
             User.GetHouseholdId(), cancellationToken));
 
+    [McpServerTool(Name = "get_item_offers", Title = "Offers to choose from for an item", ReadOnly = true, Idempotent = true)]
+    [Description("All offers valid today that fit one list item, to choose between: store, heading, price for one " +
+                 "piece, package size, price per kilo or litre (unitPrice, unitPriceUnit 'kg' or 'l'), validity and app or " +
+                 "membership conditions. Sorted by unitPrice, cheapest first; offers without a known unitPrice come last. " +
+                 "isCurrent marks the offer the item uses now; choice says whether that was chosen by hand ('Offer', " +
+                 "'NoOffer') or by the app ('Automatic'). Use it when the cheapest piece is not the best buy ('skyr': the " +
+                 "small cup or the 1 kg tub), then choose with choose_item_offer.")]
+    public async Task<GetItemOffers.Response> GetItemOffersAsync(
+        GetItemOffers.Handler handler,
+        [Description("Item id from get_shopping_list.")] int itemId,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(itemId, User.GetHouseholdId(), cancellationToken));
+
+    [McpServerTool(Name = "choose_item_offer", Title = "Choose the offer for an item", Destructive = false, Idempotent = true)]
+    [Description("Chooses which offer a list item is bought on: an offerId from get_item_offers (or search_offers), " +
+                 "noOffer for 'intet tilbud' (bought in its store at the normal price), or neither to let the app choose " +
+                 "again. A chosen offer is kept until it runs out, then the app chooses again. On the trip in progress the " +
+                 "item moves to the chosen offer's store at once. Returns the item's offers as get_item_offers.")]
+    public async Task<GetItemOffers.Response> ChooseItemOfferAsync(
+        ChooseItemOffer.Handler handler,
+        [Description("Item id from get_shopping_list.")] int itemId,
+        [Description("The offer to buy the item on.")] int? offerId = null,
+        [Description("No offer: buy it at the normal price in the store it is in now.")] bool noOffer = false,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new ChooseItemOffer.Command(itemId, offerId, noOffer), User.GetHouseholdId(),
+            cancellationToken));
+
     [McpServerTool(Name = "build_shopping_list", Title = "Create the shopping trip", Destructive = true)]
     [Description("Creates the shopping trip from everything on the list not bought yet, with today's offers, and " +
                  "finishes the trip in progress if there is one. Stores: REMA 1000 always, the store (or stores next " +

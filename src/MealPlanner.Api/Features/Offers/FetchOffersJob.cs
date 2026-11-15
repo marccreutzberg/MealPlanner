@@ -2,6 +2,7 @@ using System.Text.Json;
 using Hangfire;
 using MealPlanner.Api.Common.Data;
 using MealPlanner.Api.Common.Matching;
+using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Common.Tjek;
 using MealPlanner.Api.Domain;
 using MealPlanner.Api.Features.LocalOffers;
@@ -39,12 +40,15 @@ public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, IBackground
         var deleted = await db.Offers.Where(o => o.Source == OfferSource.Tjek && o.ValidTo < cutoff).ExecuteDeleteAsync(ct);
 
         var match = await OfferRematcher.RematchAllAsync(db, ct);
+        // Offers chosen by hand on list items are kept through the rematch; only those that ran out are let go.
+        var choicesDropped = await OfferChoice.DropExpiredAsync(db, DanishTime.Today(clock), ct);
         // Also after a failed chain: running local offers are rolled forward every day.
         MaterializeLocalOffersJob.Enqueue(jobs);
         logger.LogInformation(
             "Offers fetched: {Added} new, {Updated} updated, {Duplicates} duplicates skipped, {Deleted} expired deleted. " +
-            "{WithIngredient} of {Total} offers have an ingredient ({Changed} matches changed)",
-            added, updated, duplicates, deleted, match.WithIngredient, match.Offers, match.Changed);
+            "{WithIngredient} of {Total} offers have an ingredient ({Changed} matches changed). " +
+            "{ChoicesDropped} items back to the automatic offer",
+            added, updated, duplicates, deleted, match.WithIngredient, match.Offers, match.Changed, choicesDropped);
 
         // Saved what we could; still fail the job so a broken chain is visible in Hangfire the same day.
         if (fetched.FailedChains.Count > 0)

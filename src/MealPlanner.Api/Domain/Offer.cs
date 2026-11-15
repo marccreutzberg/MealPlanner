@@ -56,6 +56,12 @@ public partial class Offer
     public bool RequiresAppOrMembership { get; set; }
     public int? MaxPerCustomer { get; set; }
 
+    /// <summary>Price per kilo or litre (<see cref="UnitPriceUnit"/>), parsed once when the offer is written.</summary>
+    public decimal? UnitPrice { get; set; }
+
+    /// <summary>"kg" or "l"; null with <see cref="UnitPrice"/>.</summary>
+    public string? UnitPriceUnit { get; set; }
+
     /// <summary>Set when a person mapped the offer; the fetch job never overwrites the mapping.</summary>
     public bool IsManuallyMapped { get; set; }
 
@@ -106,6 +112,15 @@ public partial class Offer
         if (PrePrice is { } pre && BuyCount > 1 && pre >= Price) PrePrice = decimal.Round(pre / BuyCount, 2);
         PrePrice ??= (bulk.Success ? OfferPricing.ParseAmount(bulk.Groups["price"].Value) : null)
                      ?? OfferPricing.NormalPrice(text);
+        SetUnitPrice();
+    }
+
+    /// <summary>Works out <see cref="UnitPrice"/> from the text and size; call after the price is set.</summary>
+    public void SetUnitPrice()
+    {
+        var unit = Domain.UnitPrice.For(Heading, Description, OfferPricing.PerPiece(AppPrice ?? Price, BuyCount));
+        UnitPrice = unit?.Amount;
+        UnitPriceUnit = unit?.Unit;
     }
 
     /// <summary>
@@ -131,6 +146,7 @@ public partial class Offer
         ValidFrom = DanishTime.StartOf(first);
         ValidTo = DanishTime.StartOf(last.AddDays(1));
         IsEverydayPrice = local.IsRunning;
+        SetUnitPrice();
 
         ReplaceIngredients([local.IngredientId]);
         IsManuallyMapped = true;

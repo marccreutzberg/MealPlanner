@@ -36,6 +36,8 @@ interface Department {
                 <li [class.bought]="mode() === 'active' && item.isBought">
                   <button class="text" type="button" [disabled]="mode() === 'active' && !item.itemId" (click)="press(item)">
                     <span class="name">{{ item.name }}@if (item.variant) {<span class="variant"> {{ item.variant }}</span>}</span>
+                    <!-- Which product the price is for: "Pasta 8,99" alone does not say which pasta. -->
+                    @if (item.offerHeading && item.unitPrice !== null) { <span class="offer-heading">{{ item.offerHeading }}</span> }
                     <span class="details">
                       @if (item.quantity) { <span>{{ item.quantity }}</span> }
                       @if (item.unitPrice !== null) { <span class="price">{{ priceText(item) }}</span> }

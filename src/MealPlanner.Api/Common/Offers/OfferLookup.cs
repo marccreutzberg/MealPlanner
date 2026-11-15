@@ -16,8 +16,12 @@ public sealed partial class OfferLookup
     public sealed record CurrentOffer(
         int Id, int StoreId, string StoreName, string Heading, string? Description, decimal Price, decimal? PrePrice,
         bool IsEverydayPrice, bool RequiresAppOrMembership, DateOnly LastValidDay, List<int> IngredientIds,
-        decimal? AppPrice = null, int BuyCount = 1)
+        decimal? AppPrice = null, int BuyCount = 1, decimal? UnitPrice = null, string? UnitPriceUnit = null,
+        DateOnly? FirstValidDay = null)
     {
+        /// <summary>The package size as written in the offer ("1 kg", "125-150 g"), or null.</summary>
+        public string? SizeText => PackageSize.TextOf(Heading) ?? PackageSize.TextOf(Description);
+
         /// <summary>
         /// What the household pays for one piece: the app price when there is one (they use the apps), and 7,50 for
         /// "2 for 15".
@@ -68,14 +72,15 @@ public sealed partial class OfferLookup
             .Select(o => new
             {
                 o.Id, o.StoreId, StoreName = o.Store.Name, o.Heading, o.Description, o.Price, o.PrePrice,
-                o.IsEverydayPrice, o.RequiresAppOrMembership, o.ValidTo, o.AppPrice, o.BuyCount,
+                o.IsEverydayPrice, o.RequiresAppOrMembership, o.ValidFrom, o.ValidTo, o.AppPrice, o.BuyCount,
+                o.UnitPrice, o.UnitPriceUnit,
                 IngredientIds = o.Ingredients.Select(i => i.IngredientId).ToList(),
             })
             .ToListAsync(ct);
 
         return new OfferLookup([.. rows.Select(r => new CurrentOffer(r.Id, r.StoreId, r.StoreName, r.Heading, r.Description,
             r.Price, r.PrePrice, r.IsEverydayPrice, r.RequiresAppOrMembership, Offer.LastDay(r.ValidTo),
-            r.IngredientIds, r.AppPrice, r.BuyCount))]);
+            r.IngredientIds, r.AppPrice, r.BuyCount, r.UnitPrice, r.UnitPriceUnit, Offer.FirstDay(r.ValidFrom)))]);
     }
 
     /// <summary>

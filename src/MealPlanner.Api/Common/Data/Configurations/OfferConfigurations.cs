@@ -11,6 +11,7 @@ public class OfferConfiguration : IEntityTypeConfiguration<Offer>
         b.Property(x => x.Source).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.TjekId).HasMaxLength(50);
         b.Property(x => x.Heading).HasMaxLength(500);
+        b.Property(x => x.UnitPriceUnit).HasMaxLength(2);
         b.HasIndex(x => x.TjekId).IsUnique().HasFilter("[TjekId] IS NOT NULL");
         b.HasIndex(x => x.LocalOfferId).IsUnique().HasFilter("[LocalOfferId] IS NOT NULL");
         b.HasIndex(x => new { x.StoreId, x.ValidTo });
