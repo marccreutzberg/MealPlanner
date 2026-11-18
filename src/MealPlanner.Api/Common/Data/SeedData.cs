@@ -25,6 +25,7 @@ public static class SeedData
     [
         ("REMA 1000", "11deC", "#0a2d6e"), ("Netto", "9ba51", "#ffd200"), ("Kvickly", "c1edq", "#c8102e"),
         ("Løvbjerg", "65caN", "#e2001a"), ("Lidl", "71c90", "#0050aa"), ("Coop 365", "DWZE1w", "#00a0e1"),
+        ("Jem & Fix", "6c6bf", "#f07d00"), ("Thansen", "bf85Cg", "#003c7d"),
     ];
 
     private const string HomeStore = "REMA 1000";
