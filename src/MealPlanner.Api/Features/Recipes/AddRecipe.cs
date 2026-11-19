@@ -18,8 +18,9 @@ public static class AddRecipe
 {
     public sealed record Line(string Text, string? Quantity = null, bool IsMain = false);
 
+    /// <param name="IsSide">Tilbehør: a dressing, sauce or side, not a dinner. Never suggested or put on a day.</param>
     public sealed record Command(string Name, int Servings, int TotalMinutes, bool IsChildFriendly, List<Line> Ingredients,
-        string? Method = null);
+        string? Method = null, bool IsSide = false);
 
     public sealed record Response(RecipeViews.RecipeDto Recipe, List<string> Unmatched, bool Replaced);
 
@@ -58,7 +59,8 @@ public static class AddRecipe
                 recipe = new Recipe { HouseholdId = householdId };
                 db.Recipes.Add(recipe);
             }
-            recipe.Update(name, c.Servings, c.TotalMinutes, c.IsChildFriendly, c.Method, ingredients);
+            if (recipe.IsBreadDay && c.IsSide) return Error.Invalid("The rye bread day cannot be tilbehør");
+            recipe.Update(name, c.Servings, c.TotalMinutes, c.IsChildFriendly, c.Method, ingredients, c.IsSide);
             await db.SaveChangesAsync(ct);
 
             var ids = ingredients.Where(i => i.IngredientId != null).Select(i => i.IngredientId!.Value).ToList();

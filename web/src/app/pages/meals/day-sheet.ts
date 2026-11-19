@@ -5,7 +5,7 @@ import { TranslatePipe } from '../../i18n/t.pipe';
 import { Sheet } from '../../shared/sheet';
 import { ago, dateLabel, dayName } from './meal-format';
 
-/** Choose the dish for one day of the week, from the recipe collection, best saving first; or no dish. */
+/** Choose the dish for one day of the week, from the recipe collection (not tilbehør), best saving first; or no dish. */
 @Component({
   selector: 'app-day-sheet',
   imports: [Sheet, TranslatePipe],
@@ -61,7 +61,7 @@ export class DaySheet {
     return day ? `${dayName(day)} ${dateLabel(day)}` : '';
   });
   protected readonly sorted = computed(() =>
-    [...this.recipes()].sort((a, b) => Number(b.isBreadDay) - Number(a.isBreadDay) || b.saving - a.saving || a.name.localeCompare(b.name, 'da')));
+    this.recipes().filter(r => !r.isSide).sort((a, b) => Number(b.isBreadDay) - Number(a.isBreadDay) || b.saving - a.saving || a.name.localeCompare(b.name, 'da')));
 
   protected rounded(amount: number): string {
     return formatRounded(amount);

@@ -14,9 +14,10 @@ namespace MealPlanner.Api.Common.Meals;
 public static class RecipeCatalog
 {
     /// <param name="MainKeys">The main ingredients as compared between dishes ("same meat twice"); not sent.</param>
+    /// <param name="IsSide">Tilbehør (a dressing or sauce): never suggested or put on a day.</param>
     public sealed record Card(int Id, string Name, int TotalMinutes, bool IsChildFriendly, bool IsBreadDay,
         List<string> MainIngredients, DateOnly? LastEaten, DateOnly? PlannedOn, decimal Saving, List<RecipeSavings.Hit> Offers,
-        [property: JsonIgnore] List<string> MainKeys);
+        [property: JsonIgnore] List<string> MainKeys, bool IsSide = false);
 
     /// <param name="from">First day of the offer period; the period is seven days.</param>
     public static async Task<List<Card>> LoadAsync(AppDbContext db, int householdId, DateOnly from, DateOnly today,
@@ -48,6 +49,6 @@ public static class RecipeCatalog
             [.. recipe.MainIngredients.Select(i => i.Text)], Recipe.LastEaten(days, recipe.LastCookedOn, today), planned,
             saving.Saving, saving.Hits,
             [.. recipe.MainIngredients.Select(i => i.IngredientId is { } id && ingredientNames.TryGetValue(id, out var n)
-                ? Pantry.Key(n) : Pantry.Key(i.Text)).Distinct()]);
+                ? Pantry.Key(n) : Pantry.Key(i.Text)).Distinct()], recipe.IsSide);
     }
 }

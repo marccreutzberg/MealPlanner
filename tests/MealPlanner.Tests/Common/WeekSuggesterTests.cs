@@ -55,6 +55,17 @@ public class WeekSuggesterTests
     }
 
     [Fact]
+    public void Tilbehør_is_never_suggested_even_when_too_few_dishes_are_rested()
+    {
+        var chilimayo = Dish(5, "Chilimayo", 40) with { IsSide = true };
+
+        var proposal = Suggest(chilimayo, Dish(1, "Pasta", 30), Dish(2, "Pizza", 20, lastEaten: Today.AddDays(-3)));
+
+        Assert.DoesNotContain("Chilimayo", Names(proposal));
+        Assert.Equal(["Pasta", "Pizza"], [proposal.Dish1!.Name, proposal.Dish2!.Name]);
+    }
+
+    [Fact]
     public void Dish_planned_in_another_week_is_left_out() =>
         Assert.DoesNotContain("Pasta", Names(Suggest(
             Dish(1, "Pasta", 30, plannedOn: Monday.AddDays(9)), Dish(2, "Pizza", 20), Dish(3, "Suppe", 5))));

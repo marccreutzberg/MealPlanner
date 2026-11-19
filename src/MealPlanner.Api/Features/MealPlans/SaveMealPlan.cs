@@ -38,7 +38,7 @@ public static class SaveMealPlan
             if (days.GroupBy(d => d.Date).Any(g => g.Count() > 1)) return Error.Invalid("One dish per day");
 
             var recipes = await db.Recipes.Where(r => r.HouseholdId == householdId)
-                .Select(r => new { r.Id, r.Name }).ToListAsync(ct);
+                .Select(r => new { r.Id, r.Name, r.IsSide }).ToListAsync(ct);
 
             var plan = await db.MealPlans.Include(p => p.Entries)
                 .FirstOrDefaultAsync(p => p.HouseholdId == householdId && p.WeekStart == weekStart, ct);
@@ -62,6 +62,8 @@ public static class SaveMealPlan
                     if (match is null) return Error.NotFound($"No recipe named '{day.Recipe}'. Save it with add_recipe first.");
                     recipeId = match.Id;
                 }
+                if (recipes.FirstOrDefault(r => r.Id == recipeId) is { IsSide: true } side)
+                    return Error.Invalid($"'{side.Name}' is tilbehør, not a dinner; it cannot be put on a day");
                 plan.SetDay(day.Date, recipeId);
             }
 

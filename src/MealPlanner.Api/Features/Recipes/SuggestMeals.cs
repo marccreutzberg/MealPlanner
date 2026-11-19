@@ -50,7 +50,7 @@ public static class SuggestMeals
                 .ToLookup(e => e.RecipeId, e => e.Date);
 
             var recipes = (await db.Recipes.AsNoTracking().Include(r => r.Ingredients)
-                    .Where(r => r.HouseholdId == householdId && !r.IsBreadDay)
+                    .Where(r => r.HouseholdId == householdId && !r.IsBreadDay && !r.IsSide)
                     .Where(r => q.ChildFriendly != true || r.IsChildFriendly)
                     .Where(r => q.MaxMinutes == null || r.TotalMinutes <= q.MaxMinutes)
                     .ToListAsync(ct))

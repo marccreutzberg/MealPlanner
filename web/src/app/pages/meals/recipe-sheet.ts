@@ -17,6 +17,7 @@ import { addDays, ago, dateLabel, isoWeek, shortDay } from './meal-format';
     <app-sheet [heading]="card()?.name ?? ''" [open]="!!card()" (closed)="closed.emit()">
       @if (card(); as c) {
         <p class="facts">
+          @if (c.isSide) { <span class="side">{{ 'meals.side' | t }}</span> }
           @if (!c.isBreadDay) {
             <span>{{ 'meals.minutes' | t: { count: c.totalMinutes } }}</span>
             @if (c.isChildFriendly) { <span>{{ 'meals.childFriendly' | t }}</span> }
@@ -27,7 +28,9 @@ import { addDays, ago, dateLabel, isoWeek, shortDay } from './meal-format';
 
         <div class="actions">
           <button class="button" type="button" (click)="basket.emit(c.id)">{{ 'meals.toBasket' | t }}</button>
-          <button class="button quiet" type="button" [attr.aria-expanded]="choosingDay()" (click)="choosingDay.set(!choosingDay())">{{ 'meals.putOnDay' | t }}</button>
+          @if (!c.isSide) {
+            <button class="button quiet" type="button" [attr.aria-expanded]="choosingDay()" (click)="choosingDay.set(!choosingDay())">{{ 'meals.putOnDay' | t }}</button>
+          }
         </div>
         @if (choosingDay()) {
           <p class="hint">{{ 'meals.putOnDayHint' | t: { number: weekNumber() } }}</p>
@@ -81,6 +84,7 @@ import { addDays, ago, dateLabel, isoWeek, shortDay } from './meal-format';
   styles: `
     .facts { display: flex; flex-wrap: wrap; gap: 0 10px; margin: -6px 0 10px; color: var(--ink-soft); font-size: var(--step--1); }
     .planned { color: var(--accent-text); font-weight: 600; }
+    .side { font-weight: 700; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .hint { margin: 8px 0 4px; color: var(--ink-soft); font-size: var(--step--1); }
     .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }

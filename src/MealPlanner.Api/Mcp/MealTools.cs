@@ -23,7 +23,9 @@ public sealed class MealTools(IHttpContextAccessor http)
                  "names and ingredient texts ('kyllingebryst', 'hakket oksekød 8-12%'), amounts as text ('500 g', '2 dl', " +
                  "'1 dåse'), and mark the main ingredients (meat, fish, the vegetables the dish is about) with isMain: " +
                  "suggest_meals scores dishes by them. Staples like salt and oil are not main. The method is short text. " +
-                 "Saving a name that exists replaces that recipe. Returns which lines matched a known ingredient.")]
+                 "Saving a name that exists replaces that recipe. Returns which lines matched a known ingredient. " +
+                 "A dressing, sauce or side the household wants to keep but is not a dinner goes in with isSide: it is " +
+                 "never suggested or put on a day, but can go on the list with add_to_basket.")]
     public async Task<AddRecipe.Response> AddRecipeAsync(
         AddRecipe.Handler handler,
         [Description("Dish name in Danish, e.g. 'Kylling i karry med ris'.")] string name,
@@ -32,9 +34,10 @@ public sealed class MealTools(IHttpContextAccessor http)
         [Description("Suitable for children.")] bool isChildFriendly,
         [Description("Ingredient lines.")] List<AddRecipe.Line> ingredients,
         [Description("Short method.")] string? method = null,
+        [Description("Tilbehør: a dressing, sauce or side, not a dinner.")] bool isSide = false,
         CancellationToken cancellationToken = default) =>
-        Unwrap(await handler.HandleAsync(new AddRecipe.Command(name, servings, totalMinutes, isChildFriendly, ingredients, method),
-            User.GetHouseholdId(), cancellationToken));
+        Unwrap(await handler.HandleAsync(new AddRecipe.Command(name, servings, totalMinutes, isChildFriendly, ingredients, method,
+            isSide), User.GetHouseholdId(), cancellationToken));
 
     [McpServerTool(Name = "suggest_meals", Title = "Suggest meals from the offers", ReadOnly = true, Idempotent = true)]
     [Description("Ranks the household's own saved dishes by their estimated saving in kroner on the coming week's " +
@@ -67,7 +70,8 @@ public sealed class MealTools(IHttpContextAccessor http)
 
     [McpServerTool(Name = "get_recipes", Title = "The recipe collection", ReadOnly = true, Idempotent = true)]
     [Description("All the household's dishes with when each was last eaten, its next day on the meal plan and its " +
-                 "estimated saving in kroner on the coming week's offers. The rye bread day is marked isBreadDay.")]
+                 "estimated saving in kroner on the coming week's offers. The rye bread day is marked isBreadDay, " +
+                 "dressings and sides (tilbehør, not dinners) isSide.")]
     public Task<List<RecipeCatalog.Card>> GetRecipesAsync(AppDbContext db, TimeProvider clock,
         CancellationToken cancellationToken = default)
     {

@@ -104,6 +104,7 @@ const dayMonth = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'shor
                     @if (card.isBreadDay) {
                       <span>{{ 'meals.breadDay' | t }}</span>
                     } @else {
+                      @if (card.isSide) { <span class="side">{{ 'meals.side' | t }}</span> }
                       <span>{{ card.lastEaten ? ('meals.lastEaten' | t: { when: ago(card.lastEaten) }) : ('meals.never' | t) }}</span>
                       <span>{{ 'meals.minutes' | t: { count: card.totalMinutes } }}</span>
                     }
@@ -178,7 +179,10 @@ export class MealsPage implements OnInit {
       .filter(c => !this.quickOnly() || c.totalMinutes <= 30)
       .sort((a, b) => {
         if (this.sort() === 'saving') return b.saving - a.saving || rested(a).localeCompare(rested(b));
-        if (this.sort() === 'rested') return Number(a.isBreadDay) - Number(b.isBreadDay) || rested(a).localeCompare(rested(b));
+        if (this.sort() === 'rested') {
+          const last = (c: RecipeCard) => Number(c.isBreadDay || c.isSide);
+          return last(a) - last(b) || rested(a).localeCompare(rested(b));
+        }
         return a.name.localeCompare(b.name, 'da');
       });
   });

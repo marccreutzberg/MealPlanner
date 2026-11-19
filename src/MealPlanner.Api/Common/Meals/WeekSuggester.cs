@@ -21,7 +21,7 @@ public static class WeekSuggester
         DateOnly today, int repeatAfterDays)
     {
         var weekEnd = weekStart.AddDays(6);
-        var dishes = recipes.Where(r => !r.IsBreadDay).ToList();
+        var dishes = recipes.Where(r => !r.IsBreadDay && !r.IsSide).ToList();
         bool Rested(RecipeCatalog.Card r) => r.LastEaten is null || r.LastEaten <= today.AddDays(-repeatAfterDays);
         bool PlannedElsewhere(RecipeCatalog.Card r) => r.PlannedOn is { } p && (p < weekStart || p > weekEnd);
 

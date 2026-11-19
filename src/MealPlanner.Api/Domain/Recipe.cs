@@ -19,6 +19,12 @@ public class Recipe
     /// </summary>
     public bool IsBreadDay { get; set; }
 
+    /// <summary>
+    /// Tilbehør: a dressing, sauce or side ("chilimayo") kept for its ingredients, not a dinner. Never suggested and not
+    /// chosen for a day, but it can go in the basket on its own.
+    /// </summary>
+    public bool IsSide { get; set; }
+
     /// <summary>The last day the dish went in the basket on its own, outside the meal plan.</summary>
     public DateOnly? LastCookedOn { get; set; }
 
@@ -35,9 +41,10 @@ public class Recipe
 
     /// <summary>Replaces everything but the identity, so Claude can correct a recipe by saving it again.</summary>
     public void Update(string name, int servings, int totalMinutes, bool isChildFriendly, string? method,
-        IEnumerable<RecipeIngredient> ingredients)
+        IEnumerable<RecipeIngredient> ingredients, bool isSide = false)
     {
         Name = name;
+        IsSide = isSide;
         Servings = servings;
         TotalMinutes = totalMinutes;
         IsChildFriendly = isChildFriendly;

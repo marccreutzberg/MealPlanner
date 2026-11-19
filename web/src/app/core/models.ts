@@ -241,6 +241,8 @@ export interface Recipe {
   totalMinutes: number;
   isChildFriendly: boolean;
   isBreadDay: boolean;
+  /** Tilbehør (a dressing or sauce): not a dinner, never put on a day. */
+  isSide: boolean;
   method: string | null;
   ingredients: RecipeIngredient[];
 }
@@ -279,6 +281,8 @@ export interface RecipeCard {
   totalMinutes: number;
   isChildFriendly: boolean;
   isBreadDay: boolean;
+  /** Tilbehør (a dressing or sauce): not a dinner, never put on a day. */
+  isSide: boolean;
   mainIngredients: string[];
   lastEaten: string | null;
   plannedOn: string | null;
