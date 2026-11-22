@@ -45,7 +45,7 @@ import { TripVisits } from './trip-visits';
           <button type="button" [attr.aria-pressed]="showBought()" (click)="showBought.set(!showBought())">
             {{ 'trip.showBought' | t: { count: boughtCount() } }}
           </button>
-          <button type="button" [attr.aria-pressed]="grouped()" (click)="grouped.set(!grouped())">
+          <button type="button" [attr.aria-pressed]="showTags()" (click)="showTags.set(!showTags())">
             {{ 'trip.showGroups' | t }}
           </button>
         </div>
@@ -63,7 +63,7 @@ import { TripVisits } from './trip-visits';
           </div>
         }
         @if (shown().length) {
-          <app-trip-visits mode="active" [visits]="shown()" [grouped]="grouped()" (toggled)="toggle($event.item, $event.visit)" (opened)="moving.set($event)" />
+          <app-trip-visits mode="active" [visits]="shown()" [showTags]="showTags()" (toggled)="toggle($event.item, $event.visit)" (opened)="moving.set($event)" />
         } @else {
           <p class="note">{{ (boughtCount() && !showBought() ? 'trip.allBought' : 'trip.noItems') | t }}</p>
         }
@@ -105,8 +105,8 @@ export class TripPage implements OnInit {
 
   /** Off: a ticked item leaves the trip at once, like on the list. */
   protected readonly showBought = cookiePref('mp_trip_bought', false);
-  /** Off: one list per store in walking order, without the department bands. */
-  protected readonly grouped = cookiePref('mp_trip_groups', true);
+  /** Off: the items stand without their tag ("Pizza med skinke …"). */
+  protected readonly showTags = cookiePref('mp_trip_tags', true);
 
   /** The store chips: every store with something on the trip, bought or not, so a chip does not vanish mid-store. */
   protected readonly withItems = computed(() => this.trip()?.visits.filter(v => v.items.length > 0) ?? []);

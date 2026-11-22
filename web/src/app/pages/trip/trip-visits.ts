@@ -42,7 +42,7 @@ interface Department {
                       @if (item.quantity) { <span>{{ item.quantity }}</span> }
                       @if (item.unitPrice !== null) { <span class="price">{{ priceText(item) }}</span> }
                       @if (item.unitPrice !== null && item.priceLabel) { <span class="app">{{ item.priceLabel }}</span> }
-                      @if (item.tag) { <span class="tag">{{ item.tag }}</span> }
+                      @if (item.tag && showTags()) { <span class="tag">{{ item.tag }}</span> }
                       @if (mode() === 'active' && item.lastValidDay && !item.isBought) { <span>{{ until(item.lastValidDay) }}</span> }
                       @if (mode() === 'archive' && !item.isBought) { <span class="not-bought">{{ 'trip.notBought' | t }}</span> }
                     </span>
@@ -77,8 +77,8 @@ export class TripVisits {
   readonly visits = input.required<TripVisit[]>();
   readonly mode = input<'active' | 'archive'>('active');
   readonly selected = input<ReadonlySet<number>>(new Set());
-  /** False: the store's items in one list, still in walking order, without department bands. */
-  readonly grouped = input(true);
+  /** False: the item's tag ("Pizza med skinke …", "Bagning") is left out, for a shorter trip. */
+  readonly showTags = input(true);
   readonly toggled = output<{ item: TripItem; visit: TripVisit }>();
   readonly opened = output<TripItem>();
   readonly picked = output<TripItem>();
@@ -101,9 +101,7 @@ export class TripVisits {
       }
       group.items.push(item);
     }
-    groups.sort((a, b) => a.sort - b.sort);
-    if (this.grouped()) return groups;
-    return [{ name: null, color: null, items: groups.flatMap(g => g.items) }];
+    return groups.sort((a, b) => a.sort - b.sort);
   }
 
   protected priceText(item: TripItem): string {
