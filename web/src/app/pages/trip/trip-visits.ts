@@ -77,6 +77,8 @@ export class TripVisits {
   readonly visits = input.required<TripVisit[]>();
   readonly mode = input<'active' | 'archive'>('active');
   readonly selected = input<ReadonlySet<number>>(new Set());
+  /** False: the store's items in one list, still in walking order, without department bands. */
+  readonly grouped = input(true);
   readonly toggled = output<{ item: TripItem; visit: TripVisit }>();
   readonly opened = output<TripItem>();
   readonly picked = output<TripItem>();
@@ -99,7 +101,9 @@ export class TripVisits {
       }
       group.items.push(item);
     }
-    return groups.sort((a, b) => a.sort - b.sort);
+    groups.sort((a, b) => a.sort - b.sort);
+    if (this.grouped()) return groups;
+    return [{ name: null, color: null, items: groups.flatMap(g => g.items) }];
   }
 
   protected priceText(item: TripItem): string {

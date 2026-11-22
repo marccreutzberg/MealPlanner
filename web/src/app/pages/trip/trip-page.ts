@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { formatRounded, formatTripDate } from '../../core/format';
 import { ListStore } from '../../core/list-store';
+import { cookiePref } from '../../core/prefs';
 import { Trip, TripItem, TripVisit } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { TranslatePipe, translate } from '../../i18n/t.pipe';
@@ -39,6 +40,15 @@ import { TripVisits } from './trip-visits';
                     (click)="selected.set(v.storeId)">{{ v.store }}</button>
           }
         </div>
+        <!-- How the trip looks on this phone; kept in a cookie for a year. -->
+        <div class="chips view" role="group" [attr.aria-label]="'trip.view' | t">
+          <button type="button" [attr.aria-pressed]="showBought()" (click)="showBought.set(!showBought())">
+            {{ 'trip.showBought' | t: { count: boughtCount() } }}
+          </button>
+          <button type="button" [attr.aria-pressed]="grouped()" (click)="grouped.set(!grouped())">
+            {{ 'trip.showGroups' | t }}
+          </button>
+        </div>
       }
     </header>
 
@@ -53,9 +63,9 @@ import { TripVisits } from './trip-visits';
           </div>
         }
         @if (shown().length) {
-          <app-trip-visits mode="active" [visits]="shown()" (toggled)="toggle($event.item, $event.visit)" (opened)="moving.set($event)" />
+          <app-trip-visits mode="active" [visits]="shown()" [grouped]="grouped()" (toggled)="toggle($event.item, $event.visit)" (opened)="moving.set($event)" />
         } @else {
-          <p class="note">{{ 'trip.noItems' | t }}</p>
+          <p class="note">{{ (boughtCount() && !showBought() ? 'trip.allBought' : 'trip.noItems') | t }}</p>
         }
         <div class="actions">
           <button class="button quiet" type="button" (click)="share(t)">{{ 'trip.share' | t }}</button>
@@ -93,9 +103,19 @@ export class TripPage implements OnInit {
   protected readonly status = signal('');
   protected readonly error = signal<string | null>(null);
 
+  /** Off: a ticked item leaves the trip at once, like on the list. */
+  protected readonly showBought = cookiePref('mp_trip_bought', false);
+  /** Off: one list per store in walking order, without the department bands. */
+  protected readonly grouped = cookiePref('mp_trip_groups', true);
+
+  /** The store chips: every store with something on the trip, bought or not, so a chip does not vanish mid-store. */
   protected readonly withItems = computed(() => this.trip()?.visits.filter(v => v.items.length > 0) ?? []);
+  protected readonly boughtCount = computed(() =>
+    this.withItems().reduce((n, v) => n + v.items.filter(i => i.isBought).length, 0));
   protected readonly shown = computed(() =>
-    this.selected() === null ? this.withItems() : this.withItems().filter(v => v.storeId === this.selected()));
+    (this.selected() === null ? this.withItems() : this.withItems().filter(v => v.storeId === this.selected()))
+      .map(v => (this.showBought() ? v : { ...v, items: v.items.filter(i => !i.isBought) }))
+      .filter(v => v.items.length > 0));
 
   async ngOnInit(): Promise<void> {
     void this.list.init();

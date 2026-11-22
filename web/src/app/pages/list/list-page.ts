@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Api } from '../../core/api';
 import { inkOn } from '../../core/format';
 import { ListStore } from '../../core/list-store';
+import { cookiePref } from '../../core/prefs';
 import { Realtime } from '../../core/realtime';
 import { ListItem, StapleSuggestion, Store } from '../../core/models';
 import { TranslatePipe, translate } from '../../i18n/t.pipe';
@@ -140,7 +141,8 @@ export class ListPage implements OnInit {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
 
-  protected readonly showBought = signal(false);
+  /** Whether the bought items stand open; kept in a cookie for a year, per phone. */
+  protected readonly showBought = cookiePref('mp_list_bought', false);
   protected readonly creatingTrip = signal(false);
   protected readonly storeFilter = signal<Store | null>(null);
   protected readonly editing = signal<ListItem | null>(null);
@@ -155,9 +157,10 @@ export class ListPage implements OnInit {
   protected readonly bought = computed(() => this.store.bought().filter(i => this.inFilter(i)));
 
   ngOnInit(): void {
-    // The page opens with the bought items folded, so the store should not keep fetching them.
+    // Folded, the store should not keep fetching the bought items; open, they come along from the start.
     this.store.hideBought();
     void this.store.init();
+    if (this.showBought()) void this.store.showBought();
   }
 
   private inFilter(item: ListItem): boolean {
