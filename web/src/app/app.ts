@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { AppUpdate } from './core/app-update';
 import { TranslatePipe } from './i18n/t.pipe';
 import { AddSheet } from './pages/list/add-sheet';
 
@@ -83,4 +84,8 @@ export class App {
   );
   protected readonly showNav = computed(() => !this.url().startsWith('/login'));
   protected readonly adding = signal(false);
+
+  constructor() {
+    inject(AppUpdate).start();
+  }
 }
