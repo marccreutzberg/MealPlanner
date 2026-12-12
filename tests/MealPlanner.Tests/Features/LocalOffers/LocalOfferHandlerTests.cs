@@ -108,7 +108,88 @@ public class LocalOfferHandlerTests : IDisposable
         Assert.Single(all.Offers);
     }
 
+    [Fact]
+    public async Task New_price_inherits_permanent_from_the_offer_it_replaces_in_that_store()
+    {
+        var first = await AddAsync(new AddLocalOffer.Command(["rema", "løvbjerg"], "Mælk", 7.99m));
+        await UpdateAsync(new UpdateLocalOffer.Command(first.Added.Single(o => o.Store == "REMA 1000").Id, IsPermanent: true));
+
+        var second = await AddAsync(new AddLocalOffer.Command(["rema", "løvbjerg"], "Mælk", 6.95m));
+
+        Assert.True(second.Added.Single(o => o.Store == "REMA 1000").IsPermanent);
+        Assert.False(second.Added.Single(o => o.Store == "Løvbjerg").IsPermanent);
+    }
+
+    [Fact]
+    public async Task Explicit_isPermanent_false_overrides_the_replaced_offer()
+    {
+        var first = await AddAsync(new AddLocalOffer.Command(["rema"], "Mælk", 7.99m, IsPermanent: true));
+        Assert.True(first.Added.Single().IsPermanent);
+
+        var second = await AddAsync(new AddLocalOffer.Command(["rema"], "Mælk", 6.95m, IsPermanent: false));
+
+        Assert.False(second.Added.Single().IsPermanent);
+    }
+
+    [Fact]
+    public async Task Update_sets_permanent_and_note_without_ending_or_confirming()
+    {
+        var added = (await AddAsync(new AddLocalOffer.Command(["rema"], "Mælk", 7.99m))).Added.Single();
+        clock.Now = clock.Now.AddDays(40);
+
+        var updated = await UpdateAsync(new UpdateLocalOffer.Command(added.Id, IsPermanent: true, Note: " Altid 7,99 "));
+
+        Assert.True(updated.IsPermanent);
+        Assert.Equal("Altid 7,99", updated.Note);
+        Assert.False(updated.IsStale);
+        Assert.False(updated.IsEnded);
+        Assert.Equal(added.LastConfirmedUtc, updated.LastConfirmedUtc);
+    }
+
+    [Fact]
+    public async Task Update_leaves_fields_it_is_not_given()
+    {
+        var added = (await AddAsync(new AddLocalOffer.Command(["rema"], "Mælk", 7.99m, Note: "Gammel"))).Added.Single();
+        await UpdateAsync(new UpdateLocalOffer.Command(added.Id, IsPermanent: true));
+
+        var updated = await UpdateAsync(new UpdateLocalOffer.Command(added.Id, Note: "Ny"));
+
+        Assert.True(updated.IsPermanent);
+        Assert.Equal("Ny", updated.Note);
+    }
+
+    [Fact]
+    public async Task Update_of_an_ended_offer_is_invalid()
+    {
+        var id = (await AddAsync(new AddLocalOffer.Command(["rema"], "Mælk", 7.99m))).Added.Single().Id;
+        await new EndLocalOffer.Handler(testDb.NewContext(), jobs, clock).HandleAsync(id, Ct);
+
+        var result = await new UpdateLocalOffer.Handler(testDb.NewContext(), clock)
+            .HandleAsync(new UpdateLocalOffer.Command(id, IsPermanent: true), Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("ended", result.Error!.Message);
+    }
+
+    [Fact]
+    public async Task Update_of_an_unknown_offer_is_not_found()
+    {
+        var result = await new UpdateLocalOffer.Handler(testDb.NewContext(), clock)
+            .HandleAsync(new UpdateLocalOffer.Command(999, IsPermanent: true), Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("999", result.Error!.Message);
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private async Task<LocalOfferDto> UpdateAsync(UpdateLocalOffer.Command command)
+    {
+        using var db = testDb.NewContext();
+        var result = await new UpdateLocalOffer.Handler(db, clock).HandleAsync(command, Ct);
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        return result.Value!;
+    }
 
     private async Task<AddLocalOffer.Response> AddAsync(AddLocalOffer.Command command)
     {

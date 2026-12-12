@@ -23,9 +23,11 @@ public static class AddLocalOffer
     /// <param name="Heading">As shown in the store; defaults to the ingredient's name.</param>
     /// <param name="ValidFrom">First day; defaults to today.</param>
     /// <param name="ValidTo">Last day; null means the offer runs until it is ended.</param>
+    /// <param name="IsPermanent">Never stale. Null: each store keeps the setting of the offer it replaces there.</param>
     public sealed record Command(
         List<string> Stores, string Ingredient, decimal Price, string? Heading = null, int BuyCount = 1,
-        decimal? PrePrice = null, DateOnly? ValidFrom = null, DateOnly? ValidTo = null, string? Note = null);
+        decimal? PrePrice = null, DateOnly? ValidFrom = null, DateOnly? ValidTo = null, string? Note = null,
+        bool? IsPermanent = null);
 
     public sealed record Response(List<LocalOfferDto> Added, List<LocalOfferDto> Ended);
 
@@ -63,6 +65,7 @@ public static class AddLocalOffer
                 StoreId = storeId, Heading = heading, IngredientId = ingredientId, Price = command.Price,
                 BuyCount = command.BuyCount, PrePrice = command.PrePrice, ValidFrom = validFrom, ValidTo = command.ValidTo,
                 CreatedUtc = now, LastConfirmedUtc = now, Note = note,
+                IsPermanent = command.IsPermanent ?? replaced.Any(r => r.StoreId == storeId && r.IsPermanent),
             }).ToList();
             db.LocalOffers.AddRange(added);
             await db.SaveChangesAsync(ct);

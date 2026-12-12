@@ -14,6 +14,15 @@ public class LocalOfferTests
     };
 
     [Fact]
+    public void Permanent_offer_is_never_stale()
+    {
+        var offer = Milk();
+        offer.IsPermanent = true;
+
+        Assert.False(offer.IsStale(offer.LastConfirmedUtc.AddDays(400)));
+    }
+
+    [Fact]
     public void Running_offer_covers_the_next_seven_days()
     {
         Assert.Equal((Today, Today.AddDays(6)), Milk().PublishedDays(Today));

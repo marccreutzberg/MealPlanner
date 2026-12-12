@@ -13,6 +13,7 @@ public static class LocalOffersModule
         services.AddScoped<AddLocalOffer.Handler>();
         services.AddScoped<ConfirmLocalOffer.Handler>();
         services.AddScoped<EndLocalOffer.Handler>();
+        services.AddScoped<UpdateLocalOffer.Handler>();
         return services;
     }
 
@@ -23,6 +24,7 @@ public static class LocalOffersModule
         AddLocalOffer.Map(app);
         ConfirmLocalOffer.Map(app);
         EndLocalOffer.Map(app);
+        UpdateLocalOffer.Map(app);
         return app;
     }
 }

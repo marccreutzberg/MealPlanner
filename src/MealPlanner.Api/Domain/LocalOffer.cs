@@ -45,6 +45,9 @@ public class LocalOffer
 
     public string? Note { get; set; }
 
+    /// <summary>A price that never needs checking (milk is always 7,99): never stale.</summary>
+    public bool IsPermanent { get; set; }
+
     public bool IsRunning => ValidTo is null;
 
     public bool IsEnded => EndedUtc is not null;
@@ -52,7 +55,7 @@ public class LocalOffer
     /// <summary>Not ended and not past its last day. An offer that starts later is active too: it is upcoming.</summary>
     public bool IsActiveOn(DateOnly today) => !IsEnded && (ValidTo is not { } to || to >= today);
 
-    public bool IsStale(DateTimeOffset now) => now - LastConfirmedUtc > StaleAfter;
+    public bool IsStale(DateTimeOffset now) => !IsPermanent && now - LastConfirmedUtc > StaleAfter;
 
     /// <summary>
     /// The days the offer row covers on <paramref name="today"/>: its own dates, or for a running offer the next

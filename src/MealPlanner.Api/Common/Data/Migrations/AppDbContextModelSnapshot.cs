@@ -352,6 +352,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<int>("IngredientId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsPermanent")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset>("LastConfirmedUtc")
                         .HasColumnType("datetimeoffset");
 
