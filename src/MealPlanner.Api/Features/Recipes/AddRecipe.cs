@@ -19,8 +19,9 @@ public static class AddRecipe
     public sealed record Line(string Text, string? Quantity = null, bool IsMain = false);
 
     /// <param name="IsSide">Tilbehør: a dressing, sauce or side, not a dinner. Never suggested or put on a day.</param>
+    /// <param name="RecipeId">Replace exactly this recipe, its name too; null finds the recipe by name.</param>
     public sealed record Command(string Name, int Servings, int TotalMinutes, bool IsChildFriendly, List<Line> Ingredients,
-        string? Method = null, bool IsSide = false);
+        string? Method = null, bool IsSide = false, int? RecipeId = null);
 
     public sealed record Response(RecipeViews.RecipeDto Recipe, List<string> Unmatched, bool Replaced);
 
@@ -51,8 +52,19 @@ public static class AddRecipe
                 IngredientId = matcher.Match(l.Text).Cast<int?>().FirstOrDefault(),
             }).ToList();
 
-            var recipe = await db.Recipes.Include(r => r.Ingredients)
-                .FirstOrDefaultAsync(r => r.HouseholdId == householdId && r.Name == name, ct);
+            var recipes = db.Recipes.Include(r => r.Ingredients).Where(r => r.HouseholdId == householdId);
+            Recipe? recipe;
+            if (c.RecipeId is { } recipeId)
+            {
+                recipe = await recipes.SingleOrDefaultAsync(r => r.Id == recipeId, ct);
+                if (recipe is null) return Error.NotFound($"Recipe {recipeId} does not exist");
+                if (await db.Recipes.AnyAsync(r => r.HouseholdId == householdId && r.Name == name && r.Id != recipeId, ct))
+                    return Error.Invalid($"Another recipe is already named '{name}'");
+            }
+            else
+            {
+                recipe = await recipes.FirstOrDefaultAsync(r => r.Name == name, ct);
+            }
             var replaced = recipe is not null;
             if (recipe is null)
             {

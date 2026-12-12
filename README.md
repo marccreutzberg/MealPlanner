@@ -21,6 +21,11 @@ In production the API runs in IIS on the NUC against its existing SQL Server.
   `docs/handleture-design.md`), the recipe collection with a week suggestion and a basket checklist, the pantry,
   and offer pricing: the normal price read from the offer text, "2 for 15" priced per piece, discounts under 10 %
   counted as no saving, and trip amounts counted in the offer's own packs.
+- **Upkeep through MCP:** `list_ingredients`, `remove_ingredient_words`, `merge_ingredient` and `delete_ingredient`
+  keep ingredients free of duplicates and contradictions (`add_ingredient` warns about a word that is both keyword
+  and exclusion); `update_local_offer` marks a local price permanent (never stale); `get_recipe`, `delete_recipe` and
+  `add_recipe` with `recipeId` read, delete and rename recipes. Design in
+  `docs/superpowers/specs/2026-12-12-mcp-vedligehold-design.md`.
 
 ## Structure
 

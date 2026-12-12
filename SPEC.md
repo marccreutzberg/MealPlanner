@@ -141,6 +141,13 @@ MCP-serveren ligger i API'et på `/mcp` (HTTP-transport). Hvert tool kalder den 
 | `add_new_items_to_trip` | — | varer lagt på listen efter turen blev oprettet, taget med |
 | `finish_trip` | — | turen afsluttet og gemt som historik; antal varer der bliver på listen |
 | `map_offer` | tilbud-id, råvare | opdateret tilbud, nyt søgeord gemt |
+| `list_ingredients` | tekst (valgfri) | råvarer med søgeord, udelukkelsesord, brug og modsigelser |
+| `remove_ingredient_words` | råvare, søgeord/udelukkelsesord | råvarens ord bagefter; ord der ikke fandtes |
+| `merge_ingredient` | fra, til | dubletten lagt ind i den anden (ord, opskriftslinjer, listevarer, lokale tilbud, mapninger) og slettet |
+| `delete_ingredient` | råvare | råvaren slettet; linjer og varer beholder teksten (afvises ved aktive lokale tilbud) |
+| `update_local_offer` | tilbud-id, permanent, note | lokalt tilbud ændret uden at blive afsluttet; et permanent bliver aldrig forældet |
+| `get_recipe` | opskrift-id eller navn | hele opskriften med alle linjer og fremgangsmåde |
+| `delete_recipe` | opskrift-id | opskriften slettet og fjernet fra madplanens dage |
 
 Alle tools er afgrænset til brugerens husstand. Handleture er beskrevet i `docs/handleture-design.md`.
 

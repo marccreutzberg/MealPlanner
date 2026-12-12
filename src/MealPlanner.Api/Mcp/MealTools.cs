@@ -23,7 +23,8 @@ public sealed class MealTools(IHttpContextAccessor http)
                  "names and ingredient texts ('kyllingebryst', 'hakket oksekød 8-12%'), amounts as text ('500 g', '2 dl', " +
                  "'1 dåse'), and mark the main ingredients (meat, fish, the vegetables the dish is about) with isMain: " +
                  "suggest_meals scores dishes by them. Staples like salt and oil are not main. The method is short text. " +
-                 "Saving a name that exists replaces that recipe. Returns which lines matched a known ingredient. " +
+                 "Saving a name that exists replaces that recipe; with recipeId exactly that recipe is replaced, its " +
+                 "name too (use it to rename or fix a duplicate). Returns which lines matched a known ingredient. " +
                  "A dressing, sauce or side the household wants to keep but is not a dinner goes in with isSide: it is " +
                  "never suggested or put on a day, but can go on the list with add_to_basket.")]
     public async Task<AddRecipe.Response> AddRecipeAsync(
@@ -35,9 +36,31 @@ public sealed class MealTools(IHttpContextAccessor http)
         [Description("Ingredient lines.")] List<AddRecipe.Line> ingredients,
         [Description("Short method.")] string? method = null,
         [Description("Tilbehør: a dressing, sauce or side, not a dinner.")] bool isSide = false,
+        [Description("Id from get_recipes: replace exactly this recipe, also its name. Leave out to save by name.")]
+        int? recipeId = null,
         CancellationToken cancellationToken = default) =>
         Unwrap(await handler.HandleAsync(new AddRecipe.Command(name, servings, totalMinutes, isChildFriendly, ingredients, method,
-            isSide), User.GetHouseholdId(), cancellationToken));
+            isSide, recipeId), User.GetHouseholdId(), cancellationToken));
+
+    [McpServerTool(Name = "get_recipe", Title = "Read a whole recipe", ReadOnly = true, Idempotent = true)]
+    [Description("One of the household's recipes in full: every ingredient line with amount, whether it is a main " +
+                 "ingredient and the ingredient it matched, plus the method. Give the id from get_recipes or the exact name.")]
+    public async Task<RecipeViews.RecipeDto> GetRecipeAsync(
+        GetRecipes.Handler handler,
+        [Description("Recipe id from get_recipes.")] int? id = null,
+        [Description("Exact recipe name in Danish, if no id.")] string? name = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.GetOneAsync(id, name, User.GetHouseholdId(), cancellationToken));
+
+    [McpServerTool(Name = "delete_recipe", Title = "Delete a recipe", Destructive = true, Idempotent = true)]
+    [Description("Deletes one of the household's recipes, e.g. a duplicate. It is taken off every meal plan day it is " +
+                 "on (past days too, so it no longer counts as eaten); items already on the shopping list stay. Use " +
+                 "get_recipes to find the id. To rename instead, save it again with add_recipe and recipeId.")]
+    public async Task<DeleteRecipe.Response> DeleteRecipeAsync(
+        DeleteRecipe.Handler handler,
+        [Description("Recipe id from get_recipes.")] int id,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(id, User.GetHouseholdId(), cancellationToken));
 
     [McpServerTool(Name = "suggest_meals", Title = "Suggest meals from the offers", ReadOnly = true, Idempotent = true)]
     [Description("Ranks the household's own saved dishes by their estimated saving in kroner on the coming week's " +

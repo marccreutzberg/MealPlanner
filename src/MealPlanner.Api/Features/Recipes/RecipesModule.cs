@@ -6,6 +6,8 @@ public static class RecipesModule
     {
         services.AddScoped<AddRecipe.Handler>();
         services.AddScoped<SuggestMeals.Handler>();
+        services.AddScoped<GetRecipes.Handler>();
+        services.AddScoped<DeleteRecipe.Handler>();
         return services;
     }
 
