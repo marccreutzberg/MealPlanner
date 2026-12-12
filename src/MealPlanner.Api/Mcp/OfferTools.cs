@@ -103,6 +103,20 @@ public sealed class OfferTools(IHttpContextAccessor http)
         CancellationToken cancellationToken = default) =>
         Unwrap(await handler.HandleAsync(new ListIngredients.Query(text), HouseholdId, cancellationToken));
 
+    [McpServerTool(Name = "remove_ingredient_words", Title = "Remove keywords or exclusions", Destructive = true, Idempotent = true)]
+    [Description("Removes keywords, exclusions or offerExclusions from an ingredient (add_ingredient can only add), " +
+                 "e.g. a word that is both a keyword and an exclusion. The last keyword cannot be removed. Afterwards " +
+                 "offers and recipe lines are matched again. notFound lists words the ingredient did not have.")]
+    public async Task<RemoveIngredientWords.Response> RemoveIngredientWordsAsync(
+        RemoveIngredientWords.Handler handler,
+        [Description("Ingredient name in Danish, as in list_ingredients.")] string name,
+        [Description("Keywords to remove.")] List<string>? keywords = null,
+        [Description("Exclusions to remove.")] List<string>? exclusions = null,
+        [Description("Offer exclusions to remove.")] List<string>? offerExclusions = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new RemoveIngredientWords.Command(name, keywords, exclusions, offerExclusions),
+            HouseholdId, cancellationToken));
+
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);

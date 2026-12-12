@@ -77,6 +77,62 @@ public class IngredientUpkeepTests : IDisposable
         Assert.Equal(["kaffekapsler"], (await ListAsync("kaffe")).Ingredients.Single().Conflicts);
     }
 
+    [Fact]
+    public async Task Removes_an_exclusion_and_rematches()
+    {
+        await AddAsync(new AddIngredient.Command("Kaffe", "Mejeri", Keywords: ["kaffekapsler"], Exclusions: ["kaffekapsler"]));
+        var offerId = SeedOffer("Kaffekapsler 10 stk");
+
+        var response = await RemoveWordsAsync(new RemoveIngredientWords.Command("kaffe", Exclusions: ["Kaffekapsler"]));
+
+        Assert.Empty(response.Exclusions);
+        Assert.Contains("kaffekapsler", response.Keywords);
+        Assert.Empty(response.NotFound);
+        using var db = testDb.NewContext();
+        Assert.Equal(["Kaffe"], db.OfferIngredients.Where(x => x.OfferId == offerId).Select(x => x.Ingredient.Name));
+    }
+
+    [Fact]
+    public async Task Words_that_are_not_there_are_reported()
+    {
+        await AddAsync(new AddIngredient.Command("Kaffe", "Mejeri", Keywords: ["kaffebønner"]));
+
+        var response = await RemoveWordsAsync(new RemoveIngredientWords.Command("Kaffe", Keywords: ["kaffebønner", "xyz"],
+            OfferExclusions: ["pant"]));
+
+        Assert.Equal(["xyz", "pant"], response.NotFound);
+        Assert.Equal(["kaffe"], response.Keywords);
+    }
+
+    [Fact]
+    public async Task The_last_keyword_cannot_be_removed()
+    {
+        await AddAsync(new AddIngredient.Command("Kaffe", "Mejeri"));
+
+        var result = await new RemoveIngredientWords.Handler(testDb.NewContext())
+            .HandleAsync(new RemoveIngredientWords.Command("Kaffe", Keywords: ["kaffe"]), householdId, Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("last keyword", result.Error!.Message);
+    }
+
+    [Fact]
+    public async Task Removing_words_from_an_unknown_ingredient_is_not_found()
+    {
+        var result = await new RemoveIngredientWords.Handler(testDb.NewContext())
+            .HandleAsync(new RemoveIngredientWords.Command("Kafe", Keywords: ["x"]), householdId, Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MealPlanner.Api.Common.Results.ErrorKind.NotFound, result.Error!.Kind);
+    }
+
+    private async Task<RemoveIngredientWords.Response> RemoveWordsAsync(RemoveIngredientWords.Command command)
+    {
+        var result = await new RemoveIngredientWords.Handler(testDb.NewContext()).HandleAsync(command, householdId, Ct);
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        return result.Value!;
+    }
+
     private async Task<AddIngredient.Response> AddAsync(AddIngredient.Command command)
     {
         var result = await new AddIngredient.Handler(testDb.NewContext()).HandleAsync(command, householdId, Ct);

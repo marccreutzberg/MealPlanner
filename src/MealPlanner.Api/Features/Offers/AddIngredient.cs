@@ -67,11 +67,10 @@ public static class AddIngredient
                     ingredient.Aliases.Add(new IngredientAlias { Text = text, IsExclusion = isExclusion, AppliesToWholeOffer = whole });
             await db.SaveChangesAsync(ct);
 
-            var rematch = await OfferRematcher.RematchAllAsync(db, ct);
-            var linked = await RecipeRelinker.RelinkAsync(db, householdId, ct);
+            var (rematched, linked) = await IngredientChanges.AfterChangeAsync(db, householdId, ct);
             return new Response(ingredient.Name, category.Name, created,
                 IngredientWords.Keywords(ingredient.Aliases), IngredientWords.Exclusions(ingredient.Aliases),
-                IngredientWords.OfferExclusions(ingredient.Aliases), rematch.Changed, linked,
+                IngredientWords.OfferExclusions(ingredient.Aliases), rematched, linked,
                 [.. IngredientWords.Conflicts(ingredient.Aliases).Select(IngredientWords.ConflictWarning)]);
         }
 
