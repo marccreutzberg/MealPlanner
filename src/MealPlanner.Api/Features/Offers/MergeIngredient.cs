@@ -21,7 +21,7 @@ public static class MergeIngredient
 
     public sealed record Response(string Into, List<string> Keywords, List<string> Exclusions, List<string> OfferExclusions,
         int RecipeLinesMoved, int ListItemsMoved, int LocalOffersMoved, int LocalOffersEnded, int OffersRematched,
-        int RecipeLinesLinked);
+        int RecipeLinesLinked, List<string> Warnings);
 
     public static void Map(IEndpointRouteBuilder app) =>
         app.MapPost("/api/ingredients/merge", async (Command command, ClaimsPrincipal user, Handler handler,
@@ -71,7 +71,8 @@ public static class MergeIngredient
             var (rematched, linked) = await IngredientChanges.AfterChangeAsync(db, householdId, ct);
             MaterializeLocalOffersJob.Enqueue(jobs);
             return new Response(into.Name, IngredientWords.Keywords(into.Aliases), IngredientWords.Exclusions(into.Aliases),
-                IngredientWords.OfferExclusions(into.Aliases), lines.Count, items.Count, moved, ended, rematched, linked);
+                IngredientWords.OfferExclusions(into.Aliases), lines.Count, items.Count, moved, ended, rematched, linked,
+                [.. IngredientWords.Conflicts(into.Aliases).Select(IngredientWords.ConflictWarning)]);
         }
 
         /// <summary>Active local offers move unless the target has one in that store; ended ones move as history.</summary>

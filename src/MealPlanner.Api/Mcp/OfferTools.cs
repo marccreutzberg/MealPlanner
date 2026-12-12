@@ -121,7 +121,8 @@ public sealed class OfferTools(IHttpContextAccessor http)
     [Description("Merges a duplicate ingredient into another, e.g. from 'Skæreost' into 'Skiveost': keywords, " +
                  "exclusions, recipe lines, shopping list items, local offers and offer mappings move over, then 'from' " +
                  "is deleted. Where the target already has an active local offer in a store, the moved one is ended " +
-                 "there. Prefer this over delete_ingredient for duplicates; check list_ingredients first.")]
+                 "there. warnings name words that became both a keyword and an exclusion (fix with " +
+                 "remove_ingredient_words). Prefer this over delete_ingredient for duplicates; check list_ingredients first.")]
     public async Task<MergeIngredient.Response> MergeIngredientAsync(
         MergeIngredient.Handler handler,
         [Description("The duplicate to remove, e.g. 'Skæreost'.")] string from,

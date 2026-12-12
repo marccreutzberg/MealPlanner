@@ -255,7 +255,7 @@ public class IngredientUpkeepTests : IDisposable
         await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
         await AddLocalOfferAsync("rema", "Skæreost");
 
-        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs)
+        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs, clock)
             .HandleAsync(new DeleteIngredient.Command("Skæreost"), householdId, Ct);
 
         Assert.False(result.IsSuccess);
@@ -276,6 +276,32 @@ public class IngredientUpkeepTests : IDisposable
         Assert.False(db.LocalOffers.Any(l => l.Id == localId));
     }
 
+    [Fact]
+    public async Task Delete_takes_local_offers_past_their_last_day_along()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        var result = await new MealPlanner.Api.Features.LocalOffers.AddLocalOffer.Handler(testDb.NewContext(), jobs, clock)
+            .HandleAsync(new(["rema"], "Skæreost", 30m, ValidTo: new DateOnly(2026, 12, 14)), householdId, Ct);
+        var localId = result.Value!.Added.Single().Id;
+        clock.Now = clock.Now.AddDays(5); // the offer ran until 14 December; nobody ended it
+
+        await DeleteAsync("Skæreost");
+
+        using var db = testDb.NewContext();
+        Assert.False(db.LocalOffers.Any(l => l.Id == localId));
+    }
+
+    [Fact]
+    public async Task Merge_warns_when_a_word_becomes_both_keyword_and_exclusion()
+    {
+        await AddAsync(new AddIngredient.Command("Skinkeost", "Mejeri", Keywords: ["skinke"]));
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri", Exclusions: ["skinke"]));
+
+        var response = await MergeAsync("Skinkeost", "Skiveost");
+
+        Assert.Equal(["'skinke' is both a keyword and an exclusion"], response.Warnings);
+    }
+
     private async Task<MergeIngredient.Response> MergeAsync(string from, string into)
     {
         var result = await new MergeIngredient.Handler(testDb.NewContext(), jobs, clock)
@@ -286,7 +312,7 @@ public class IngredientUpkeepTests : IDisposable
 
     private async Task<DeleteIngredient.Response> DeleteAsync(string name)
     {
-        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs)
+        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs, clock)
             .HandleAsync(new DeleteIngredient.Command(name), householdId, Ct);
         Assert.True(result.IsSuccess, result.Error?.Message);
         return result.Value!;
