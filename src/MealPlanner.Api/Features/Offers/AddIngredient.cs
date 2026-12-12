@@ -24,7 +24,7 @@ public static class AddIngredient
 
     public sealed record Response(string Name, string Category, bool Created, List<string> Keywords, List<string> Exclusions,
         List<string> OfferExclusions,
-        int OffersRematched, int RecipeLinesLinked);
+        int OffersRematched, int RecipeLinesLinked, List<string> Warnings);
 
     public static void Map(IEndpointRouteBuilder app) =>
         app.MapPost("/api/ingredients", async (Command command, ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
@@ -70,9 +70,9 @@ public static class AddIngredient
             var rematch = await OfferRematcher.RematchAllAsync(db, ct);
             var linked = await RecipeRelinker.RelinkAsync(db, householdId, ct);
             return new Response(ingredient.Name, category.Name, created,
-                [.. ingredient.Aliases.Where(a => !a.IsExclusion).Select(a => a.Text)],
-                [.. ingredient.Aliases.Where(a => a.IsExclusion && !a.AppliesToWholeOffer).Select(a => a.Text)],
-                [.. ingredient.Aliases.Where(a => a.AppliesToWholeOffer).Select(a => a.Text)], rematch.Changed, linked);
+                IngredientWords.Keywords(ingredient.Aliases), IngredientWords.Exclusions(ingredient.Aliases),
+                IngredientWords.OfferExclusions(ingredient.Aliases), rematch.Changed, linked,
+                [.. IngredientWords.Conflicts(ingredient.Aliases).Select(IngredientWords.ConflictWarning)]);
         }
 
         private static IEnumerable<string> Words(List<string>? words) =>

@@ -76,8 +76,10 @@ public sealed class OfferTools(IHttpContextAccessor http)
                  "product stands alone in a list of other things ('Coca Cola, Fanta, Squash, Sprite'), use " +
                  "offerExclusions, checked as whole words in the whole offer and its description ('pant' rules out " +
                  "drinks for the vegetable squash). Afterwards offers and the " +
-                 "household's recipe lines without an ingredient are matched again; the result says how many. Use " +
-                 "map_offer instead when an offer is mapped wrong.")]
+                 "household's recipe lines without an ingredient are matched again; the result says how many. warnings " +
+                 "name words that are now both a keyword and an exclusion; fix them with remove_ingredient_words. Look " +
+                 "in list_ingredients first so you do not create a duplicate. Use map_offer instead when an offer is " +
+                 "mapped wrong.")]
     public async Task<AddIngredient.Response> AddIngredientAsync(
         AddIngredient.Handler handler,
         [Description("Ingredient name in Danish, e.g. 'Kogt skinke'.")] string name,
@@ -88,6 +90,18 @@ public sealed class OfferTools(IHttpContextAccessor http)
         CancellationToken cancellationToken = default) =>
         Unwrap(await handler.HandleAsync(new AddIngredient.Command(name, category, keywords, exclusions, offerExclusions),
             HouseholdId, cancellationToken));
+
+    [McpServerTool(Name = "list_ingredients", Title = "List ingredients", ReadOnly = true, Idempotent = true)]
+    [Description("Lists the ingredients with their keywords, exclusions and offerExclusions, sorted by name. Each also " +
+                 "says how many offers it has this week (offersThisWeek), how many of the household's recipe lines use " +
+                 "it, how many active local offers are tied to it, and conflicts: words that are both a keyword and an " +
+                 "exclusion (fix with remove_ingredient_words). Use it before add_ingredient so you do not create a " +
+                 "duplicate ('Skæreost' next to 'Skiveost'); merge duplicates with merge_ingredient.")]
+    public async Task<ListIngredients.Response> ListIngredientsAsync(
+        ListIngredients.Handler handler,
+        [Description("Fuzzy filter in Danish on the name and keywords, e.g. 'ost'. Leave empty for all.")] string? text = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new ListIngredients.Query(text), HouseholdId, cancellationToken));
 
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>

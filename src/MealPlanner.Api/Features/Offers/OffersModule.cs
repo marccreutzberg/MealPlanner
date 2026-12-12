@@ -12,6 +12,7 @@ public static class OffersModule
         services.AddScoped<SearchOffers.Handler>();
         services.AddScoped<MapOffer.Handler>();
         services.AddScoped<AddIngredient.Handler>();
+        services.AddScoped<ListIngredients.Handler>();
         return services;
     }
 
@@ -21,6 +22,7 @@ public static class OffersModule
         SearchOffers.Map(app);
         MapOffer.Map(app);
         AddIngredient.Map(app);
+        ListIngredients.Map(app);
         return app;
     }
 }
