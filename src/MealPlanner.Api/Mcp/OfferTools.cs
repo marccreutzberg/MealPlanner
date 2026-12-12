@@ -117,6 +117,29 @@ public sealed class OfferTools(IHttpContextAccessor http)
         Unwrap(await handler.HandleAsync(new RemoveIngredientWords.Command(name, keywords, exclusions, offerExclusions),
             HouseholdId, cancellationToken));
 
+    [McpServerTool(Name = "merge_ingredient", Title = "Merge two ingredients", Destructive = true, Idempotent = false)]
+    [Description("Merges a duplicate ingredient into another, e.g. from 'Skæreost' into 'Skiveost': keywords, " +
+                 "exclusions, recipe lines, shopping list items, local offers and offer mappings move over, then 'from' " +
+                 "is deleted. Where the target already has an active local offer in a store, the moved one is ended " +
+                 "there. Prefer this over delete_ingredient for duplicates; check list_ingredients first.")]
+    public async Task<MergeIngredient.Response> MergeIngredientAsync(
+        MergeIngredient.Handler handler,
+        [Description("The duplicate to remove, e.g. 'Skæreost'.")] string from,
+        [Description("The ingredient to keep, e.g. 'Skiveost'.")] string into,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new MergeIngredient.Command(from, into), HouseholdId, cancellationToken));
+
+    [McpServerTool(Name = "delete_ingredient", Title = "Delete an ingredient", Destructive = true, Idempotent = true)]
+    [Description("Deletes an ingredient. Recipe lines and shopping list items keep their text but lose the link; offers " +
+                 "lose the ingredient. Refused while an active local offer uses it (end it with end_local_offer, or " +
+                 "merge). For a duplicate use merge_ingredient instead, so nothing loses its link. Check list_ingredients " +
+                 "first: it shows what uses the ingredient.")]
+    public async Task<DeleteIngredient.Response> DeleteIngredientAsync(
+        DeleteIngredient.Handler handler,
+        [Description("Ingredient name in Danish, as in list_ingredients.")] string name,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(new DeleteIngredient.Command(name), HouseholdId, cancellationToken));
+
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);

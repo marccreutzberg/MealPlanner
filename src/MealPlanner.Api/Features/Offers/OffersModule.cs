@@ -14,6 +14,8 @@ public static class OffersModule
         services.AddScoped<AddIngredient.Handler>();
         services.AddScoped<ListIngredients.Handler>();
         services.AddScoped<RemoveIngredientWords.Handler>();
+        services.AddScoped<MergeIngredient.Handler>();
+        services.AddScoped<DeleteIngredient.Handler>();
         return services;
     }
 
@@ -25,6 +27,8 @@ public static class OffersModule
         AddIngredient.Map(app);
         ListIngredients.Map(app);
         RemoveIngredientWords.Map(app);
+        MergeIngredient.Map(app);
+        DeleteIngredient.Map(app);
         return app;
     }
 }

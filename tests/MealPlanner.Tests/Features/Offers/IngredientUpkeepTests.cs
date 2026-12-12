@@ -126,6 +126,198 @@ public class IngredientUpkeepTests : IDisposable
         Assert.Equal(MealPlanner.Api.Common.Results.ErrorKind.NotFound, result.Error!.Kind);
     }
 
+    [Fact]
+    public async Task Merge_moves_words_lines_items_and_offers_then_deletes_the_source()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri", Exclusions: ["smøre"]));
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri"));
+        var recipeId = await SaveRecipeAsync("Toast", "skæreost");
+        var itemId = SeedListItem("Skæreost");
+        var offerId = SeedOffer("Arla ost 300 g", ingredient: "Skæreost");
+        var localId = await AddLocalOfferAsync("rema", "Skæreost");
+        await PublishLocalOffersAsync();
+
+        var response = await MergeAsync("skæreost", "Skiveost");
+
+        Assert.Equal("Skiveost", response.Into);
+        Assert.Contains("skæreost", response.Keywords);
+        Assert.Contains("smøre", response.Exclusions);
+        Assert.Equal((1, 1, 1, 0), (response.RecipeLinesMoved, response.ListItemsMoved, response.LocalOffersMoved, response.LocalOffersEnded));
+        using var db = testDb.NewContext();
+        var skive = db.Ingredients.Single(i => i.Name == "Skiveost").Id;
+        Assert.False(db.Ingredients.Any(i => i.Name == "Skæreost"));
+        Assert.Equal(skive, db.RecipeIngredients.Single(l => l.RecipeId == recipeId).IngredientId);
+        Assert.Equal(skive, db.ShoppingListItems.Single(i => i.Id == itemId).IngredientId);
+        Assert.Equal(skive, db.LocalOffers.Single(l => l.Id == localId).IngredientId);
+        Assert.Equal([skive], db.OfferIngredients.Where(x => x.OfferId == offerId).Select(x => x.IngredientId));
+        Assert.Equal([skive], db.OfferIngredients.Where(x => x.Offer.LocalOfferId == localId).Select(x => x.IngredientId));
+        Assert.Equal(1, jobs.Queued<MealPlanner.Api.Features.LocalOffers.MaterializeLocalOffersJob>() - 1);
+    }
+
+    [Fact]
+    public async Task Merge_ends_the_source_local_offer_where_the_target_already_has_one_in_that_store()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri"));
+        var rema = await AddLocalOfferAsync("rema", "Skæreost");
+        var netto = await AddLocalOfferAsync("netto", "Skæreost");
+        var target = await AddLocalOfferAsync("rema", "Skiveost");
+
+        var response = await MergeAsync("Skæreost", "Skiveost");
+
+        Assert.Equal((1, 1), (response.LocalOffersMoved, response.LocalOffersEnded));
+        using var db = testDb.NewContext();
+        Assert.NotNull(db.LocalOffers.Single(l => l.Id == rema).EndedUtc);
+        Assert.Null(db.LocalOffers.Single(l => l.Id == netto).EndedUtc);
+        Assert.Null(db.LocalOffers.Single(l => l.Id == target).EndedUtc);
+    }
+
+    [Fact]
+    public async Task Merge_keeps_one_mapping_when_an_offer_had_both()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri"));
+        int offerId;
+        using (var db = testDb.NewContext())
+        {
+            var ids = db.Ingredients.Where(i => i.Name == "Skæreost" || i.Name == "Skiveost").Select(i => i.Id).ToList();
+            offerId = SeedOffer("Skære- eller skiveost");
+            var offer = db.Offers.Single(o => o.Id == offerId);
+            db.Entry(offer).Collection(o => o.Ingredients).Load();
+            offer.MapManually(ids);
+            db.SaveChanges();
+        }
+
+        await MergeAsync("Skæreost", "Skiveost");
+
+        using var check = testDb.NewContext();
+        Assert.Equal(["Skiveost"], check.OfferIngredients.Where(x => x.OfferId == offerId).Select(x => x.Ingredient.Name));
+    }
+
+    [Fact]
+    public async Task Merge_into_itself_is_invalid()
+    {
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri"));
+
+        var result = await new MergeIngredient.Handler(testDb.NewContext(), jobs, clock)
+            .HandleAsync(new MergeIngredient.Command("skiveost", "Skiveost"), householdId, Ct);
+
+        Assert.False(result.IsSuccess);
+        using var db = testDb.NewContext();
+        Assert.True(db.Ingredients.Any(i => i.Name == "Skiveost"));
+    }
+
+    [Fact]
+    public async Task Delete_unlinks_lines_and_items_but_keeps_their_text()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        var recipeId = await SaveRecipeAsync("Toast", "skæreost");
+        var itemId = SeedListItem("Skæreost");
+
+        var response = await DeleteAsync("Skæreost");
+
+        Assert.Equal((1, 1), (response.RecipeLinesUnlinked, response.ListItemsUnlinked));
+        using var db = testDb.NewContext();
+        Assert.False(db.Ingredients.Any(i => i.Name == "Skæreost"));
+        var line = db.RecipeIngredients.Single(l => l.RecipeId == recipeId);
+        Assert.Equal(("skæreost", null), (line.Text, line.IngredientId));
+        var item = db.ShoppingListItems.Single(i => i.Id == itemId);
+        Assert.Equal(("Skæreost", null), (item.Name, item.IngredientId));
+    }
+
+    [Fact]
+    public async Task Delete_removes_the_ingredient_from_matched_and_mapped_offers()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        await AddAsync(new AddIngredient.Command("Skiveost", "Mejeri"));
+        var matched = SeedOffer("Skæreost 450 g");
+        var mapped = SeedOffer("Skære- eller skiveost");
+        using (var db = testDb.NewContext())
+        {
+            var offer = db.Offers.Single(o => o.Id == mapped);
+            db.Entry(offer).Collection(o => o.Ingredients).Load();
+            offer.MapManually([.. db.Ingredients.Where(i => i.Name == "Skæreost" || i.Name == "Skiveost").Select(i => i.Id)]);
+            db.SaveChanges();
+        }
+        await new AddIngredient.Handler(testDb.NewContext()).HandleAsync(new AddIngredient.Command("Skæreost", "Mejeri"), householdId, Ct);
+
+        var response = await DeleteAsync("Skæreost");
+
+        Assert.Equal(2, response.OffersUnmapped);
+        using var check = testDb.NewContext();
+        Assert.Empty(check.OfferIngredients.Where(x => x.OfferId == matched));
+        Assert.Equal(["Skiveost"], check.OfferIngredients.Where(x => x.OfferId == mapped).Select(x => x.Ingredient.Name));
+    }
+
+    [Fact]
+    public async Task Delete_is_refused_while_an_active_local_offer_uses_it()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        await AddLocalOfferAsync("rema", "Skæreost");
+
+        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs)
+            .HandleAsync(new DeleteIngredient.Command("Skæreost"), householdId, Ct);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains("end_local_offer", result.Error!.Message);
+        Assert.Contains("merge_ingredient", result.Error!.Message);
+    }
+
+    [Fact]
+    public async Task Delete_takes_ended_local_offers_along()
+    {
+        await AddAsync(new AddIngredient.Command("Skæreost", "Mejeri"));
+        var localId = await AddLocalOfferAsync("rema", "Skæreost");
+        await new MealPlanner.Api.Features.LocalOffers.EndLocalOffer.Handler(testDb.NewContext(), jobs, clock).HandleAsync(localId, Ct);
+
+        await DeleteAsync("Skæreost");
+
+        using var db = testDb.NewContext();
+        Assert.False(db.LocalOffers.Any(l => l.Id == localId));
+    }
+
+    private async Task<MergeIngredient.Response> MergeAsync(string from, string into)
+    {
+        var result = await new MergeIngredient.Handler(testDb.NewContext(), jobs, clock)
+            .HandleAsync(new MergeIngredient.Command(from, into), householdId, Ct);
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        return result.Value!;
+    }
+
+    private async Task<DeleteIngredient.Response> DeleteAsync(string name)
+    {
+        var result = await new DeleteIngredient.Handler(testDb.NewContext(), jobs)
+            .HandleAsync(new DeleteIngredient.Command(name), householdId, Ct);
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        return result.Value!;
+    }
+
+    private async Task<int> AddLocalOfferAsync(string store, string ingredient)
+    {
+        var result = await new MealPlanner.Api.Features.LocalOffers.AddLocalOffer.Handler(testDb.NewContext(), jobs, clock)
+            .HandleAsync(new(["" + store], ingredient, 30m), householdId, Ct);
+        Assert.True(result.IsSuccess, result.Error?.Message);
+        return result.Value!.Added.Single().Id;
+    }
+
+    private async Task PublishLocalOffersAsync() =>
+        await new MealPlanner.Api.Features.LocalOffers.MaterializeLocalOffersJob(testDb.NewContext(), clock,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MealPlanner.Api.Features.LocalOffers.MaterializeLocalOffersJob>.Instance)
+            .RunAsync(Ct);
+
+    private int SeedListItem(string ingredient)
+    {
+        using var db = testDb.NewContext();
+        var list = new MealPlanner.Api.Domain.ShoppingList
+        {
+            HouseholdId = householdId, Name = "Indkøb",
+            Items = [new ShoppingListItem { Name = ingredient, IngredientId = db.Ingredients.Single(i => i.Name == ingredient).Id, AddedAt = clock.Now }],
+        };
+        db.ShoppingLists.Add(list);
+        db.SaveChanges();
+        return list.Items[0].Id;
+    }
+
     private async Task<RemoveIngredientWords.Response> RemoveWordsAsync(RemoveIngredientWords.Command command)
     {
         var result = await new RemoveIngredientWords.Handler(testDb.NewContext()).HandleAsync(command, householdId, Ct);
