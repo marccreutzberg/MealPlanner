@@ -56,7 +56,25 @@ public sealed record TjekOffer(
     TjekPricing Pricing,
     [property: JsonPropertyName("run_from")] DateTimeOffset RunFrom,
     [property: JsonPropertyName("run_till")] DateTimeOffset RunTill,
-    [property: JsonPropertyName("dealer_id")] string DealerId);
+    [property: JsonPropertyName("dealer_id")] string DealerId,
+    [property: JsonPropertyName("catalog_id")] string? CatalogId = null,
+    TjekDealer? Dealer = null)
+{
+    /// <summary>
+    /// The offer in its catalogue on eTilbudsavis, Tjek's own site:
+    /// https://etilbudsavis.dk/REMA-1000?publication=C7gy7oO9&amp;offer=uDG80yLmL. Null when the feed names no
+    /// catalogue or market.
+    /// </summary>
+    public string? CatalogLink =>
+        CatalogId is { Length: > 0 } catalog && Dealer?.Markets?.FirstOrDefault()?.Slug is { Length: > 0 } slug
+            ? $"https://etilbudsavis.dk/{Uri.EscapeDataString(slug)}?publication={Uri.EscapeDataString(catalog)}&offer={Uri.EscapeDataString(Id)}"
+            : null;
+}
+
+public sealed record TjekDealer(List<TjekMarket>? Markets);
+
+/// <summary>The chain's page on eTilbudsavis: "REMA-1000".</summary>
+public sealed record TjekMarket(string? Slug);
 
 public sealed record TjekPricing(
     decimal Price,

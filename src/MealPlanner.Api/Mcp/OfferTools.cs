@@ -27,7 +27,8 @@ public sealed class OfferTools(IHttpContextAccessor http)
                  "discountPercent is the discount on one piece when the normal price is known; isSmallDiscount (under " +
                  "10 %) means the offer is no real saving. isLocal marks a price in the local store that is not in the " +
                  "chain's catalogue, entered with add_local_offer; a running one is an everyday price shown as valid " +
-                 "for the next 7 days.")]
+                 "for the next 7 days. catalogLink opens the offer in the chain's catalogue on eTilbudsavis; give it to the " +
+                 "user when they want to see the offer.")]
     public async Task<SearchOffers.Response> SearchOffersAsync(
         SearchOffers.Handler handler,
         [Description("Free text in Danish. Leave empty to list offers.")] string? text = null,

@@ -34,6 +34,7 @@ public class ItemOfferChoiceTests : IDisposable
         var cup = Offer("tjek-cup", "Løvbjerg", "Dr. Oetker dessert, Milka el. Oreo snack, Rice'n'go el. Skyr",
             "Flere varianter", 6.99m, lastDay: 19);
         var lidl = Offer("tjek-lidl", "Lidl", "MADVÆRKET Skyr naturel", "1000 g / stk. Pr. kg 19,95", 19.95m, lastDay: 30);
+        lidl.CatalogLink = "https://etilbudsavis.dk/Lidl?publication=abc&offer=tjek-lidl";
         var coop = Offer("tjek-coop", "Coop 365", "Cheasy skyr", "1 kg. Kg-pris 20,00. 1 stk.", 20m, lastDay: 18);
         db.Offers.AddRange(cup, lidl, coop);
         var list = new MealPlanner.Api.Domain.ShoppingList { HouseholdId = householdId, Name = "Indkøbsliste" };
@@ -118,6 +119,15 @@ public class ItemOfferChoiceTests : IDisposable
         using var db = testDb.NewContext();
         var list = await ShoppingListViews.LoadAsync(db, householdId, clock, Ct);
         Assert.Null(list.Categories.SelectMany(c => c.Items).Single().BestOffer);
+    }
+
+    [Fact]
+    public async Task Each_offer_links_to_its_catalogue_when_the_feed_named_one()
+    {
+        var offers = await GetOffersAsync();
+
+        Assert.Equal(["https://etilbudsavis.dk/Lidl?publication=abc&offer=tjek-lidl", null, null],
+            offers.Offers.Select(o => o.CatalogLink));
     }
 
     [Fact]

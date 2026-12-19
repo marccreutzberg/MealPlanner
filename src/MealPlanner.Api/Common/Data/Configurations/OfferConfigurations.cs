@@ -10,6 +10,7 @@ public class OfferConfiguration : IEntityTypeConfiguration<Offer>
     {
         b.Property(x => x.Source).HasConversion<string>().HasMaxLength(10);
         b.Property(x => x.TjekId).HasMaxLength(50);
+        b.Property(x => x.CatalogLink).HasMaxLength(300);
         b.Property(x => x.Heading).HasMaxLength(500);
         b.Property(x => x.UnitPriceUnit).HasMaxLength(2);
         b.HasIndex(x => x.TjekId).IsUnique().HasFilter("[TjekId] IS NOT NULL");

@@ -484,6 +484,10 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Property<int>("BuyCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("CatalogLink")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 

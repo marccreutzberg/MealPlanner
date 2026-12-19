@@ -27,6 +27,9 @@ public partial class Offer
     /// <summary>Set for <see cref="OfferSource.Tjek"/> offers only.</summary>
     public string? TjekId { get; set; }
 
+    /// <summary>The offer in its catalogue on eTilbudsavis; Tjek offers only, and only when the feed names one.</summary>
+    public string? CatalogLink { get; set; }
+
     /// <summary>Set for <see cref="OfferSource.Local"/> offers only.</summary>
     public int? LocalOfferId { get; set; }
     public LocalOffer? LocalOffer { get; set; }

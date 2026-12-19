@@ -41,6 +41,46 @@ public class TjekClientTests
         Assert.Equal(["offset=0", "offset=100", "offset=200"], handler.Requests.Select(r => r[r.IndexOf("offset=")..]));
     }
 
+
+    [Fact]
+    public void Links_to_the_offer_in_the_catalogue_on_etilbudsavis()
+    {
+        var offer = Parse("""
+            {"id":"uDG80yLmL","heading":"Piskefløde","pricing":{"price":3.95},"run_from":"2026-12-19T23:00:00+0000",
+             "run_till":"2026-12-23T22:59:59+0000","dealer_id":"11deC","catalog_id":"C7gy7oO9","catalog_page":1,
+             "dealer":{"markets":[{"slug":"REMA-1000","country_code":"DK"}]}}
+            """);
+
+        Assert.Equal("https://etilbudsavis.dk/REMA-1000?publication=C7gy7oO9&offer=uDG80yLmL", offer.CatalogLink);
+    }
+
+    [Theory]
+    [InlineData("\"catalog_id\":null,\"dealer\":{\"markets\":[{\"slug\":\"REMA-1000\"}]}")]
+    [InlineData("\"catalog_id\":\"C7gy7oO9\",\"dealer\":{\"markets\":[]}")]
+    [InlineData("\"catalog_id\":\"C7gy7oO9\"")]
+    public void No_link_without_a_catalogue_or_a_market(string extra)
+    {
+        var offer = Parse("{\"id\":\"x\",\"heading\":\"x\",\"pricing\":{\"price\":1},\"run_from\":\"2026-12-19T23:00:00+0000\"," +
+                          "\"run_till\":\"2026-12-23T22:59:59+0000\",\"dealer_id\":\"11deC\"," + extra + "}");
+
+        Assert.Null(offer.CatalogLink);
+    }
+
+    private static TjekOffer Parse(string json)
+    {
+        var handler = new FixedHandler("[" + json + "]");
+        var client = new TjekClient(new HttpClient(handler) { BaseAddress = new Uri(TjekClient.BaseAddress) });
+        return Assert.Single(client.GetOffersAsync("11deC", 55, 12, 1000, TestContext.Current.CancellationToken).Result);
+    }
+
+    private sealed class FixedHandler(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            });
+    }
     private sealed class PagedHandler(int[] pageSizes) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];

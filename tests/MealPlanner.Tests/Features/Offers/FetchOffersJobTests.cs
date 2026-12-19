@@ -16,7 +16,8 @@ public class FetchOffersJobTests : IDisposable
     private const string OfferJson = """
         [{"id":"tjek-egg","heading":"Skrabeæg","description":"10 stk.",
           "pricing":{"price":18,"pre_price":null,"currency":"DKK"},
-          "run_from":"2026-10-30T23:00:00+0000","run_till":"2026-11-06T22:59:59+0000","dealer_id":"dealer-REMA 1000"}]
+          "run_from":"2026-10-30T23:00:00+0000","run_till":"2026-11-06T22:59:59+0000","dealer_id":"dealer-REMA 1000",
+          "catalog_id":"C7gy7oO9","dealer":{"markets":[{"slug":"REMA-1000"}]}}]
         """;
 
     private static readonly DateTimeOffset EggFrom = new(2026, 10, 30, 23, 0, 0, TimeSpan.Zero);
@@ -77,6 +78,16 @@ public class FetchOffersJobTests : IDisposable
         await RunAsync();
 
         Assert.Equal(1, jobs.Queued<MaterializeLocalOffersJob>());
+    }
+
+    [Fact]
+    public async Task Saves_the_link_to_the_offer_in_the_catalogue()
+    {
+        await RunAsync();
+
+        using var check = testDb.NewContext();
+        var egg = await check.Offers.SingleAsync(o => o.TjekId == "tjek-egg", Ct);
+        Assert.Equal("https://etilbudsavis.dk/REMA-1000?publication=C7gy7oO9&offer=tjek-egg", egg.CatalogLink);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

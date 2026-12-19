@@ -32,10 +32,11 @@ public static class GetItemOffers
     /// <param name="Size">The package size as written in the offer ("1 kg", "125-150 g").</param>
     /// <param name="UnitPrice">Price per kilo or litre (<paramref name="UnitPriceUnit"/>), from the offer text or worked out from the size.</param>
     /// <param name="IsCurrent">The offer the item uses now, chosen by hand or automatically.</param>
+    /// <param name="CatalogLink">The offer in its catalogue on eTilbudsavis, when the feed named one.</param>
     public sealed record Alternative(int OfferId, int StoreId, string Store, string StoreColor, string Heading,
         string? Description, decimal Price, string? AppLabel, bool RequiresAppOrMembership, int BuyCount, string? Size,
         decimal? UnitPrice, string? UnitPriceUnit, DateOnly? FirstValidDay, DateOnly LastValidDay, bool IsEverydayPrice,
-        bool IsCurrent);
+        bool IsCurrent, string? CatalogLink);
 
     /// <param name="StoreId">The store the item is flagged to, or null when the app chooses.</param>
     /// <param name="OtherOffers">Offers for the item that its variant leaves out ("rugbrød Schulstad": MADVÆRKET), in
@@ -85,7 +86,8 @@ public static class GetItemOffers
             .ThenBy(o => o.EffectivePrice)
             .Select(o => new Alternative(o.Id, o.StoreId, o.StoreName, storeColors.GetValueOrDefault(o.StoreId, ""), o.Heading,
                 o.Description, o.EffectivePrice, o.AppLabel, o.RequiresAppOrMembership, o.BuyCount, o.SizeText,
-                o.UnitPrice, o.UnitPriceUnit, o.FirstValidDay, o.LastValidDay, o.IsEverydayPrice, o.Id == current?.Id))
+                o.UnitPrice, o.UnitPriceUnit, o.FirstValidDay, o.LastValidDay, o.IsEverydayPrice, o.Id == current?.Id,
+                o.CatalogLink))
             .ToList();
     }
 }

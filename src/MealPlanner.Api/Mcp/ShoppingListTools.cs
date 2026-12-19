@@ -76,7 +76,9 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
                  "membership conditions. Sorted by unitPrice, cheapest first; offers without a known unitPrice come last. " +
                  "isCurrent marks the offer the item uses now; choice says whether that was chosen by hand ('Offer', " +
                  "'NoOffer') or by the app ('Automatic'). Use it when the cheapest piece is not the best buy ('skyr': the " +
-                 "small cup or the 1 kg tub), then choose with choose_item_offer.")]
+                 "small cup or the 1 kg tub), then choose with choose_item_offer. otherOffers are offers for other " +
+                 "variants than the item's ('rugbrød Schulstad': MADVÆRKET). catalogLink opens an offer in the " +
+                 "chain's catalogue on eTilbudsavis.")]
     public async Task<GetItemOffers.Response> GetItemOffersAsync(
         GetItemOffers.Handler handler,
         [Description("Item id from get_shopping_list.")] int itemId,
