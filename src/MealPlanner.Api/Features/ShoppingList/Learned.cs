@@ -36,9 +36,15 @@ public static class Learned
         app.MapGet("/api/learned", async (ClaimsPrincipal user, Handler handler, CancellationToken ct) =>
             TypedResults.Ok(await handler.ListAsync(user.GetHouseholdId(), ct)));
 
-        app.MapDelete("/api/learned", async (Kind kind, string name, ClaimsPrincipal user, Handler handler,
-            CancellationToken ct) => (await handler.ForgetAsync(user.GetHouseholdId(), kind, name, ct)).ToHttpResult());
+        app.MapDelete("/api/learned", async (string kind, string name, ClaimsPrincipal user, Handler handler,
+            CancellationToken ct) => TryParseKind(kind, out var k)
+                ? (await handler.ForgetAsync(user.GetHouseholdId(), k, name, ct)).ToHttpResult()
+                : ((Result<bool>)Error.Invalid("kind must be category, store or variant")).ToHttpResult());
     }
+
+    /// <summary>Reads a kind by name in any case; numbers are refused.</summary>
+    public static bool TryParseKind(string text, out Kind kind) =>
+        Enum.TryParse(text, ignoreCase: true, out kind) && Enum.IsDefined(kind) && !char.IsDigit(text.TrimStart()[0]);
 
     public sealed class Handler(AppDbContext db)
     {

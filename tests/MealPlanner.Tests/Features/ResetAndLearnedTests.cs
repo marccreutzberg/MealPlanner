@@ -88,6 +88,22 @@ public class ResetAndLearnedTests : IDisposable
         Assert.Equal(ErrorKind.NotFound, (await LearnedHandler().ForgetAsync(otherHouseholdId, Learned.Kind.Variant, "rugbrød", Ct)).Error!.Kind);
     }
 
+    [Theory]
+    [InlineData("category", Learned.Kind.Category)]
+    [InlineData("Store", Learned.Kind.Store)]
+    [InlineData("VARIANT", Learned.Kind.Variant)]
+    public void The_kind_is_read_in_any_case(string text, Learned.Kind kind)
+    {
+        Assert.True(Learned.TryParseKind(text, out var parsed));
+        Assert.Equal(kind, parsed);
+    }
+
+    [Theory]
+    [InlineData("7")]
+    [InlineData("brand")]
+    [InlineData("")]
+    public void Numbers_and_unknown_kinds_are_refused(string text) => Assert.False(Learned.TryParseKind(text, out _));
+
     private Learned.Handler LearnedHandler() => new(testDb.NewContext());
 
     private void SeedLearned()
