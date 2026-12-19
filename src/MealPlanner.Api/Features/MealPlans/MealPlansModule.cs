@@ -8,6 +8,7 @@ public static class MealPlansModule
         services.AddScoped<GetMealPlan.Handler>();
         services.AddScoped<AddMealPlanToList.Handler>();
         services.AddScoped<MealSettings.Handler>();
+        services.AddScoped<ManagePantry.Handler>();
         services.AddScoped<SuggestWeek.Handler>();
         return services;
     }

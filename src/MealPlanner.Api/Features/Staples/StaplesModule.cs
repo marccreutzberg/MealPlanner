@@ -5,6 +5,7 @@ public static class StaplesModule
     public static IServiceCollection AddStaples(this IServiceCollection services)
     {
         services.AddScoped<GetStapleSuggestions.Handler>();
+        services.AddScoped<ManageStaples.Handler>();
         return services;
     }
 

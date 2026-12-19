@@ -17,6 +17,7 @@ public static class ShoppingListModule
         services.AddScoped<SetBought.Handler>();
         services.AddScoped<GetItemOffers.Handler>();
         services.AddScoped<ChooseItemOffer.Handler>();
+        services.AddScoped<RemoveItems.Handler>();
         return services;
     }
 
