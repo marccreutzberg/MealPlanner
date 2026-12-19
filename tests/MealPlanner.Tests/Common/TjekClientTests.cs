@@ -66,6 +66,28 @@ public class TjekClientTests
         Assert.Null(offer.CatalogLink);
     }
 
+    [Theory]
+    [InlineData("\"catalog_id\":\"C7gy7oO9\",\"dealer\":\"11deC\"")]
+    [InlineData("\"catalog_id\":42,\"dealer\":{\"markets\":{\"slug\":\"REMA-1000\"}}")]
+    public void An_unexpected_catalogue_shape_only_costs_the_link(string extra)
+    {
+        var offer = Parse("{\"id\":\"x\",\"heading\":\"Mælk\",\"pricing\":{\"price\":1},\"run_from\":\"2026-12-19T23:00:00+0000\"," +
+                          "\"run_till\":\"2026-12-23T22:59:59+0000\",\"dealer_id\":\"11deC\"," + extra + "}");
+
+        Assert.Equal("Mælk", offer.Heading);
+        Assert.Null(offer.CatalogLink);
+    }
+
+    [Fact]
+    public void The_danish_market_is_preferred()
+    {
+        var offer = Parse("{\"id\":\"x\",\"heading\":\"x\",\"pricing\":{\"price\":1},\"run_from\":\"2026-12-19T23:00:00+0000\"," +
+                          "\"run_till\":\"2026-12-23T22:59:59+0000\",\"dealer_id\":\"x\",\"catalog_id\":\"C1\",\"dealer\":{\"markets\":" +
+                          "[{\"slug\":\"Lidl-SE\",\"country_code\":\"SE\"},{\"slug\":\"Lidl\",\"country_code\":\"DK\"}]}}");
+
+        Assert.Equal("https://etilbudsavis.dk/Lidl?publication=C1&offer=x", offer.CatalogLink);
+    }
+
     private static TjekOffer Parse(string json)
     {
         var handler = new FixedHandler("[" + json + "]");

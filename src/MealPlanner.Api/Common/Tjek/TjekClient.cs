@@ -57,8 +57,9 @@ public sealed record TjekOffer(
     [property: JsonPropertyName("run_from")] DateTimeOffset RunFrom,
     [property: JsonPropertyName("run_till")] DateTimeOffset RunTill,
     [property: JsonPropertyName("dealer_id")] string DealerId,
-    [property: JsonPropertyName("catalog_id")] string? CatalogId = null,
-    TjekDealer? Dealer = null)
+    // Read loosely: these only make the link, so a shape change must not cost the chain its offers.
+    [property: JsonPropertyName("catalog_id")] JsonElement? CatalogId = null,
+    JsonElement? Dealer = null)
 {
     /// <summary>
     /// The offer in its catalogue on eTilbudsavis, Tjek's own site:
@@ -66,15 +67,29 @@ public sealed record TjekOffer(
     /// catalogue or market.
     /// </summary>
     public string? CatalogLink =>
-        CatalogId is { Length: > 0 } catalog && Dealer?.Markets?.FirstOrDefault()?.Slug is { Length: > 0 } slug
+        CatalogId is { ValueKind: JsonValueKind.String } id && id.GetString() is { Length: > 0 } catalog
+        && MarketSlug() is { } slug
             ? $"https://etilbudsavis.dk/{Uri.EscapeDataString(slug)}?publication={Uri.EscapeDataString(catalog)}&offer={Uri.EscapeDataString(Id)}"
             : null;
+
+    /// <summary>The chain's page on eTilbudsavis ("REMA-1000"): the Danish market, else the first.</summary>
+    private string? MarketSlug()
+    {
+        if (Dealer is not { ValueKind: JsonValueKind.Object } dealer
+            || !dealer.TryGetProperty("markets", out var markets) || markets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var slugs = markets.EnumerateArray()
+            .Where(m => m.ValueKind == JsonValueKind.Object)
+            .Select(m => (Slug: Text(m, "slug"), Country: Text(m, "country_code")))
+            .Where(m => m.Slug is { Length: > 0 })
+            .ToList();
+        return (slugs.FirstOrDefault(m => m.Country == "DK").Slug ?? slugs.FirstOrDefault().Slug);
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
-
-public sealed record TjekDealer(List<TjekMarket>? Markets);
-
-/// <summary>The chain's page on eTilbudsavis: "REMA-1000".</summary>
-public sealed record TjekMarket(string? Slug);
 
 public sealed record TjekPricing(
     decimal Price,

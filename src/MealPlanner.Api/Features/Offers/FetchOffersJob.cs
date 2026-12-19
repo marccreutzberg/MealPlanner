@@ -111,7 +111,7 @@ public sealed class FetchOffersJob(AppDbContext db, TjekClient tjek, IBackground
             if (existing.TryGetValue(item.Id, out var offer))
             {
                 offer.Update(item.Heading, item.Description, item.Pricing.Price, item.Pricing.PrePrice, item.RunFrom, item.RunTill);
-                offer.CatalogLink = item.CatalogLink;
+                offer.CatalogLink = item.CatalogLink ?? offer.CatalogLink;
                 updated++;
                 continue;
             }

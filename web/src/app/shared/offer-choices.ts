@@ -87,7 +87,7 @@ export interface OfferChosen {
     /* One offer: what it is on the left, the price and the price per kilo on the right, then the catalogue link. */
     .row { display: flex; align-items: stretch; }
     .row .offer { flex: 1; min-width: 0; }
-    .row.current {
+    .row.current, .offer.plain[aria-pressed='true'] {
       background: color-mix(in srgb, var(--primary) 12%, transparent);
       box-shadow: inset 4px 0 0 var(--primary);
     }

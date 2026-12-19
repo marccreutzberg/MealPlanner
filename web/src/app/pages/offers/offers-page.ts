@@ -67,7 +67,8 @@ import { PriceTag } from '../../shared/price-tag';
                     {{ (added().has(offer.id) ? 'offers.onList' : 'offers.addToList') | t }}
                   </button>
                   @if (offer.catalogLink) {
-                    <a class="catalog" [href]="offer.catalogLink" target="_blank" rel="noopener">{{ 'offers.showInCatalog' | t }}</a>
+                    <a class="catalog" [href]="offer.catalogLink" target="_blank" rel="noopener"
+                       [attr.aria-label]="'trip.showInCatalog' | t: { heading: offer.heading }">{{ 'offers.showInCatalog' | t }}</a>
                   }
                 </span>
               </div>
