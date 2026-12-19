@@ -96,10 +96,28 @@ li {
   color: var(--danger);
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 4px;
+}
+
+.catalog {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+
+  &::after {
+    content: " ↗";
+  }
+}
+
 .add {
   justify-self: start;
   min-height: 28px;
-  margin-top: 4px;
   padding: 0 10px;
   font-size: var(--step--1);
 }

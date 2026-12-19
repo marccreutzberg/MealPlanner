@@ -62,9 +62,14 @@ import { PriceTag } from '../../shared/price-tag';
                   }
                   @if (offer.maxPerCustomer) { <span>{{ 'offers.maxPerCustomer' | t: { count: offer.maxPerCustomer } }}</span> }
                 </span>
-                <button class="button quiet add" type="button" [disabled]="added().has(offer.id)" (click)="addToList(offer)">
-                  {{ (added().has(offer.id) ? 'offers.onList' : 'offers.addToList') | t }}
-                </button>
+                <span class="actions">
+                  <button class="button quiet add" type="button" [disabled]="added().has(offer.id)" (click)="addToList(offer)">
+                    {{ (added().has(offer.id) ? 'offers.onList' : 'offers.addToList') | t }}
+                  </button>
+                  @if (offer.catalogLink) {
+                    <a class="catalog" [href]="offer.catalogLink" target="_blank" rel="noopener">{{ 'offers.showInCatalog' | t }}</a>
+                  }
+                </span>
               </div>
               <app-price-tag [amount]="offer.appPrice ?? offer.price" [store]="offer.store" [color]="colorOf(offer.store)"
                              [lastValidDay]="offer.validTo" [app]="offer.appPrice !== null ? appLabel(offer.store) : null" />

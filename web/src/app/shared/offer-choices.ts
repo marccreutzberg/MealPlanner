@@ -51,17 +51,23 @@ export interface OfferChosen {
     </ul>
 
     <ng-template #row let-offer>
-      <button type="button" class="offer" [attr.aria-pressed]="isCurrent(offer)" (click)="choose(offer.offerId, false)">
-        <span class="dot" aria-hidden="true" [style.background]="offer.storeColor"></span>
-        <span class="what">
-          <span class="heading">{{ offer.heading }}</span>
-          <span class="meta">{{ meta(offer) }}</span>
-        </span>
-        <span class="prices">
-          <span class="price">{{ price(offer.price) }}</span>
-          @if (offer.unitPrice !== null) { <span class="unit">{{ unitPrice(offer) }}</span> }
-        </span>
-      </button>
+      <div class="row" [class.current]="isCurrent(offer)">
+        <button type="button" class="offer" [attr.aria-pressed]="isCurrent(offer)" (click)="choose(offer.offerId, false)">
+          <span class="dot" aria-hidden="true" [style.background]="offer.storeColor"></span>
+          <span class="what">
+            <span class="heading">{{ offer.heading }}</span>
+            <span class="meta">{{ meta(offer) }}</span>
+          </span>
+          <span class="prices">
+            <span class="price">{{ price(offer.price) }}</span>
+            @if (offer.unitPrice !== null) { <span class="unit">{{ unitPrice(offer) }}</span> }
+          </span>
+        </button>
+        @if (offer.catalogLink) {
+          <a class="catalog" [href]="offer.catalogLink" target="_blank" rel="noopener"
+             [attr.aria-label]="'trip.showInCatalog' | t: { heading: offer.heading }">{{ 'trip.catalog' | t }}</a>
+        }
+      </div>
     </ng-template>
   `,
   styles: `
@@ -72,17 +78,24 @@ export interface OfferChosen {
     }
     .hint { margin: 0 0 8px; color: var(--ink-soft); font-size: var(--step--1); }
     ul { list-style: none; margin: 0; padding: 0; }
-    li + li button, .choices button { border-top: 1px solid var(--line); }
+    li + li, .choices li { border-top: 1px solid var(--line); }
     button {
       display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--tap); padding: 6px 4px;
       border: 0; background: none; text-align: left; color: inherit;
     }
 
-    /* One offer: what it is on the left, the price and the price per kilo on the right. */
-    .offer[aria-pressed='true'] {
+    /* One offer: what it is on the left, the price and the price per kilo on the right, then the catalogue link. */
+    .row { display: flex; align-items: stretch; }
+    .row .offer { flex: 1; min-width: 0; }
+    .row.current {
       background: color-mix(in srgb, var(--primary) 12%, transparent);
       box-shadow: inset 4px 0 0 var(--primary);
     }
+    .catalog {
+      flex: none; display: grid; place-items: center; min-width: var(--tap); padding: 0 8px;
+      color: var(--primary); font-size: var(--step--1); font-weight: 700; text-decoration: none;
+    }
+    .catalog::after { content: ' ↗'; }
     .what { flex: 1; min-width: 0; display: grid; gap: 2px; }
     .heading { overflow-wrap: anywhere; line-height: 1.25; }
     .offer[aria-pressed='true'] .heading { font-weight: 700; }

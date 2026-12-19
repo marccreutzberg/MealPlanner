@@ -147,6 +147,8 @@ export interface Offer {
   discountPercent: number | null;
   /** Under 10 % off: no real saving. */
   isSmallDiscount: boolean;
+  /** The offer in its catalogue on eTilbudsavis, when the feed named one. */
+  catalogLink: string | null;
 }
 
 export interface OfferSearch {
@@ -209,6 +211,8 @@ export interface ItemOffer {
   isEverydayPrice: boolean;
   /** The offer the item uses now on the list. */
   isCurrent: boolean;
+  /** The offer in its catalogue on eTilbudsavis, when the feed named one. */
+  catalogLink: string | null;
 }
 
 /** The item's offers, cheapest per kilo first; choice says who chose: the app or a person. */
