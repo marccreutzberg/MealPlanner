@@ -78,6 +78,26 @@ public sealed class TripTools(IHttpContextAccessor http)
         (await trips.FindActiveAsync(User.GetHouseholdId(), ct))?.Id
         ?? throw new McpException("No shopping trip in progress. Create one with build_shopping_list.");
 
+    [McpServerTool(Name = "list_trips", Title = "Finished shopping trips", ReadOnly = true, Idempotent = true)]
+    [Description("Finished trips, newest first, one page at a time, with the total count. Open one with get_trip and " +
+                 "its id.")]
+    public Task<ListTrips.Page> ListTripsAsync(
+        ListTrips.Handler handler,
+        int skip = 0,
+        [Description("Page size, 1-100.")] int take = ListTrips.DefaultPageSize,
+        CancellationToken cancellationToken = default) =>
+        handler.HandleAsync(User.GetHouseholdId(), skip, take, cancellationToken);
+
+    [McpServerTool(Name = "add_trip_items_to_list", Title = "Put items from a trip on the list", Destructive = false)]
+    [Description("Puts chosen items from a trip (usually a finished one, \"det samme som sidst\") back on the list with " +
+                 "name, amount, variant and group. Items already on the list get the amounts added up.")]
+    public async Task<AddTripItemsToList.Added> AddTripItemsToListAsync(
+        AddTripItemsToList.Handler handler,
+        [Description("Trip id from list_trips or get_trip.")] int tripId,
+        [Description("Item ids on that trip, from get_trip.")] List<int> tripItemIds,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(tripId, tripItemIds, User.GetHouseholdId(), User.GetUserId(), cancellationToken));
+
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);
 }

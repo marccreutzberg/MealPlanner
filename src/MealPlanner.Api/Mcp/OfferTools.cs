@@ -141,6 +141,16 @@ public sealed class OfferTools(IHttpContextAccessor http)
         CancellationToken cancellationToken = default) =>
         Unwrap(await handler.HandleAsync(new DeleteIngredient.Command(name), HouseholdId, cancellationToken));
 
+    [McpServerTool(Name = "reset_offer_mapping", Title = "Undo a mapping made by hand", Destructive = true, Idempotent = true)]
+    [Description("Undoes map_offer for one offer: the matcher chooses its ingredients again, now and after every " +
+                 "daily fetch. Keywords saved by map_offer stay; remove them with remove_ingredient_words. Local offers " +
+                 "keep their fixed ingredient.")]
+    public async Task<ResetOfferMapping.Response> ResetOfferMappingAsync(
+        ResetOfferMapping.Handler handler,
+        [Description("Offer id from search_offers.")] int offerId,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(offerId, cancellationToken));
+
     // Expected errors go back to Claude as a readable tool error.
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);

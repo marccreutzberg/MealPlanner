@@ -154,6 +154,44 @@ public sealed class MealTools(IHttpContextAccessor http)
         CancellationToken cancellationToken = default) =>
         handler.HandleAsync(week, User.GetHouseholdId(), cancellationToken);
 
+    [McpServerTool(Name = "list_pantry", Title = "Basics we always have", ReadOnly = true, Idempotent = true)]
+    [Description("The household's basics (\"har vi altid\": salt, olie, mel). Recipe lines for them start unticked in " +
+                 "get_basket_checklist.")]
+    public Task<List<string>> ListPantryAsync(ManagePantry.Handler handler, CancellationToken cancellationToken = default) =>
+        handler.ListAsync(User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "add_to_pantry", Title = "Add a basic", Destructive = false, Idempotent = true)]
+    [Description("Adds a basic the household always has ('olie'), so recipe lines for it start unticked. Returns all basics.")]
+    public async Task<List<string>> AddToPantryAsync(
+        ManagePantry.Handler handler, string name, CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.AddAsync(User.GetHouseholdId(), name, cancellationToken));
+
+    [McpServerTool(Name = "remove_from_pantry", Title = "Remove a basic", Destructive = true, Idempotent = true)]
+    [Description("Removes a basic, so recipe lines for it are ticked again. Returns the basics left.")]
+    public async Task<List<string>> RemoveFromPantryAsync(
+        ManagePantry.Handler handler, string name, CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.RemoveAsync(User.GetHouseholdId(), name, cancellationToken));
+
+    [McpServerTool(Name = "get_meal_settings", Title = "Meal plan settings", ReadOnly = true, Idempotent = true)]
+    [Description("The household's meal rhythm: the week template (seven characters Monday to Sunday: B = rugbrødsdag, " +
+                 "1 or 2 = number of dishes, - = nothing), how many days before a dish may come again, and what the " +
+                 "rugbrødsdag buys.")]
+    public Task<MealSettings.Dto> GetMealSettingsAsync(MealSettings.Handler handler, CancellationToken cancellationToken = default) =>
+        handler.GetAsync(User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "save_meal_settings", Title = "Change meal plan settings", Destructive = false, Idempotent = true)]
+    [Description("Changes the meal rhythm from get_meal_settings. Omitted fields stay as they are; breadDay replaces " +
+                 "all the rugbrødsdag's items.")]
+    public async Task<MealSettings.Dto> SaveMealSettingsAsync(
+        MealSettings.Handler handler,
+        [Description("Seven characters Monday to Sunday: B, 1, 2 or -, e.g. '1111B2-'.")] string? template = null,
+        [Description("Days before a dish may be suggested again, 0-365.")] int? repeatAfterDays = null,
+        [Description("What the rugbrødsdag buys, e.g. [{ text: 'Rugbrød' }, { text: 'Leverpostej', quantity: '1 bakke' }].")]
+        List<MealSettings.Line>? breadDay = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.SaveAsync(new MealSettings.Body(template, repeatAfterDays, breadDay), User.GetHouseholdId(),
+            cancellationToken));
+
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);
 }

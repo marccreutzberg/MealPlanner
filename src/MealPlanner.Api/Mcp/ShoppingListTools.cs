@@ -150,6 +150,90 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
         GetStapleSuggestions.Handler handler, CancellationToken cancellationToken = default) =>
         handler.HandleAsync(User.GetHouseholdId(), cancellationToken);
 
+    [McpServerTool(Name = "remove_from_shopping_list", Title = "Remove items from the shopping list", Destructive = true)]
+    [Description("Deletes items from the list, e.g. added by mistake or no longer needed. Items on the trip in progress " +
+                 "stay on the trip as they were. Returns how many were removed. To tick an item off as bought, use " +
+                 "set_item_bought instead.")]
+    public async Task<int> RemoveFromShoppingListAsync(
+        RemoveItems.Handler handler,
+        [Description("Item ids from get_shopping_list or get_bought.")] List<int> itemIds,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.RemoveAsync(User.GetHouseholdId(), itemIds, cancellationToken));
+
+    [McpServerTool(Name = "set_item_bought", Title = "Tick an item off", Destructive = false, Idempotent = true)]
+    [Description("Ticks an item off as bought, or back on with bought=false. Ticking saves the purchase (store and " +
+                 "known price) for the buying rhythm behind suggest_staples. Returns whether the item is bought now.")]
+    public async Task<bool> SetItemBoughtAsync(
+        SetBought.Handler handler,
+        [Description("Item id from get_shopping_list or get_bought.")] int itemId,
+        bool bought = true,
+        [Description("Store it was bought in; default the item's flagged or planned store.")] int? storeId = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.HandleAsync(itemId, new SetBought.Body(bought, storeId), User.GetHouseholdId(), cancellationToken));
+
+    [McpServerTool(Name = "clear_bought", Title = "Clear bought items", Destructive = true)]
+    [Description("\"Fjern købte varer\": deletes every ticked item from the list. The purchase history and the buying " +
+                 "rhythm are kept. Returns how many were removed.")]
+    public Task<int> ClearBoughtAsync(RemoveItems.Handler handler, CancellationToken cancellationToken = default) =>
+        handler.ClearBoughtAsync(User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "get_bought", Title = "Bought items", ReadOnly = true, Idempotent = true)]
+    [Description("Items ticked off on the list, most recently bought first, one page at a time, with the total count.")]
+    public Task<GetBought.Page> GetBoughtAsync(
+        GetBought.Handler handler,
+        int skip = 0,
+        [Description("Page size, 1-100.")] int take = GetBought.DefaultPageSize,
+        CancellationToken cancellationToken = default) =>
+        handler.HandleAsync(User.GetHouseholdId(), skip, take, cancellationToken);
+
+    [McpServerTool(Name = "list_pinned_staples", Title = "Items always needed", ReadOnly = true, Idempotent = true)]
+    [Description("Items the household pinned as always needed (\"altid med\"), with the usual amount. suggest_staples " +
+                 "offers them whenever they are not on the list.")]
+    public Task<List<ManageStaples.PinnedDto>> ListPinnedStaplesAsync(
+        ManageStaples.Handler handler, CancellationToken cancellationToken = default) =>
+        handler.ListPinnedAsync(User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "pin_staple", Title = "Pin an item as always needed", Destructive = false, Idempotent = true)]
+    [Description("\"Altid med\": pins an item so suggest_staples offers it whenever it is not on the list ('mælk', " +
+                 "'rugbrød'). Pinning a name again changes its usual amount; names are compared case-insensitively.")]
+    public async Task<ManageStaples.PinnedDto> PinStapleAsync(
+        ManageStaples.Handler handler,
+        string name,
+        [Description("The usual amount, e.g. '2 l'.")] string? defaultQuantity = null,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.PinAsync(User.GetHouseholdId(), name, defaultQuantity, cancellationToken));
+
+    [McpServerTool(Name = "unpin_staple", Title = "Unpin an item", Destructive = true, Idempotent = true)]
+    [Description("Removes a pin made with pin_staple. The buying rhythm may still suggest the item when it is due.")]
+    public async Task<bool> UnpinStapleAsync(
+        ManageStaples.Handler handler, string name, CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.UnpinAsync(User.GetHouseholdId(), name, cancellationToken));
+
+    [McpServerTool(Name = "snooze_staple", Title = "\"Har nok\"", Destructive = false, Idempotent = true)]
+    [Description("\"Har nok\": suggest_staples leaves the item out for a while (about its buying rhythm) without " +
+                 "changing the rhythm. Returns the day it may be suggested again.")]
+    public async Task<DateOnly> SnoozeStapleAsync(
+        ManageStaples.Handler handler, string name, CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.SnoozeAsync(User.GetHouseholdId(), name, cancellationToken));
+
+    [McpServerTool(Name = "list_learned", Title = "What the app has learned", ReadOnly = true, Idempotent = true)]
+    [Description("What the app has learned for the household: categories (an item moved to another category, e.g. " +
+                 "'bleer' → Personlig pleje), standing stores (rememberStore: 'bleer' → Netto) and remembered brands " +
+                 "('rugbrød' → Schulstad, given whenever the item is added without a variant). Names are normalized " +
+                 "(lower case). Forget one with forget_learned.")]
+    public Task<Learned.Response> ListLearnedAsync(Learned.Handler handler, CancellationToken cancellationToken = default) =>
+        handler.ListAsync(User.GetHouseholdId(), cancellationToken);
+
+    [McpServerTool(Name = "forget_learned", Title = "Forget something learned", Destructive = true, Idempotent = true)]
+    [Description("Forgets one learned category, standing store or remembered brand from list_learned. A forgotten " +
+                 "category falls back to the shared rules; shared rules cannot be forgotten.")]
+    public async Task<bool> ForgetLearnedAsync(
+        Learned.Handler handler,
+        [Description("'Category', 'Store' or 'Variant'.")] Learned.Kind kind,
+        [Description("The term or item name as list_learned shows it.")] string name,
+        CancellationToken cancellationToken = default) =>
+        Unwrap(await handler.ForgetAsync(User.GetHouseholdId(), kind, name, cancellationToken));
+
     private static T Unwrap<T>(Result<T> result) =>
         result.IsSuccess ? result.Value! : throw new McpException(result.Error!.Message);
 }
