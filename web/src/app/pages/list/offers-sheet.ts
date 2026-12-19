@@ -45,7 +45,8 @@ export class OffersSheet {
 
   protected readonly offers = signal<ItemOffers | null>(null);
   protected readonly failed = signal(false);
-  protected remember = true;
+  /** Off until ticked: most items don't care about the brand ("hytteost"), some do ("rugbrød Schulstad"). */
+  protected remember = false;
 
   constructor() {
     // Fetched each time the sheet opens, so the list is as of now.
@@ -53,7 +54,7 @@ export class OffersSheet {
       const itemId = this.item()?.id ?? null;
       this.offers.set(null);
       this.failed.set(false);
-      this.remember = true;
+      this.remember = false;
       if (itemId === null) return;
       this.api.itemOffers(itemId).then(
         offers => { if (this.item()?.id === itemId) this.offers.set(offers); },

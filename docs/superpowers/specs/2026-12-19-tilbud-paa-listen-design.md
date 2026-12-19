@@ -19,7 +19,7 @@ også kunne gøres fra indkøbslisten, og appen skal huske valget til næste gan
    skifte.
 3. **Appen husker mærket.** Når man vælger et tilbud, bliver mærket varens variant, og husstanden husker det for
    varens navn. Mærket er det første ord i tilbuddets overskrift ("SCHULSTAD Rugbrød…" → "Schulstad"). En afkrydsning
-   "Husk mærket til næste gang" er slået til som standard. Kommer varen på listen igen uden en variant, får den det
+   "Husk mærket til næste gang" er slået fra som standard (ændret 19/12: de fleste varer er ligegyldige med mærket). Kommer varen på listen igen uden en variant, får den det
    huskede mærke.
 4. **Glemme igen.** Ændrer man varianten i rediger-vinduet, følger det huskede mærke med. Tømmer man feltet, glemmer
    appen mærket.
