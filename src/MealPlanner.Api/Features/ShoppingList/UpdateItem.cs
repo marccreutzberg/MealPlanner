@@ -20,17 +20,34 @@ namespace MealPlanner.Api.Features.ShoppingList;
 public static class UpdateItem
 {
     /// <summary>Null leaves a field unchanged; an empty string clears quantity, variant or tag.</summary>
+    /// <param name="RememberVariant">A changed variant also becomes the household's standing one for the item name
+    /// ("rugbrød: Schulstad"); a cleared variant forgets it.</param>
     public sealed record Command(int ItemId, string? Name = null, string? Quantity = null, string? Variant = null,
-        string? Tag = null, int? CategoryId = null, int? FlaggedStoreId = null, bool ClearFlag = false, bool RememberStore = false);
+        string? Tag = null, int? CategoryId = null, int? FlaggedStoreId = null, bool ClearFlag = false, bool RememberStore = false,
+        bool RememberVariant = false);
 
     public sealed record Body(string? Name = null, string? Quantity = null, string? Variant = null, string? Tag = null,
-        int? CategoryId = null, int? FlaggedStoreId = null, bool ClearFlag = false, bool RememberStore = false);
+        int? CategoryId = null, int? FlaggedStoreId = null, bool ClearFlag = false, bool RememberStore = false,
+        bool RememberVariant = false);
 
     public static void Map(IEndpointRouteBuilder app) =>
         app.MapPatch("/api/shopping-list/items/{id:int}", async (int id, Body b, ClaimsPrincipal user, Handler handler,
                 CancellationToken ct) =>
             (await handler.HandleAsync(new Command(id, b.Name, b.Quantity, b.Variant, b.Tag, b.CategoryId, b.FlaggedStoreId,
-                b.ClearFlag, b.RememberStore), user.GetHouseholdId(), ct)).ToHttpResult());
+                b.ClearFlag, b.RememberStore, b.RememberVariant), user.GetHouseholdId(), ct)).ToHttpResult());
+
+    /// <summary>
+    /// Sets the variant ("" clears it). Only a change counts: with <paramref name="remember"/> a changed variant becomes
+    /// the standing one and a cleared one is forgotten. Does not save.
+    /// </summary>
+    public static async Task ApplyVariantAsync(AppDbContext db, int householdId, ShoppingListItem item, string variant,
+        bool remember, CancellationToken ct)
+    {
+        var value = string.IsNullOrWhiteSpace(variant) ? null : variant.Trim();
+        if (value == item.Variant) return;
+        item.Variant = value;
+        if (remember) await VariantMemory.RememberAsync(db, householdId, item.Name, value, ct);
+    }
 
     public sealed class Handler(AppDbContext db, TimeProvider clock, ListNotifier notifier)
     {
@@ -50,12 +67,7 @@ public static class UpdateItem
                 if (c.CategoryId is null) item.CategoryId = classification.CategoryId;
             }
             if (c.Quantity is not null) item.Quantity = Blank(c.Quantity);
-            if (c.Variant is not null && Blank(c.Variant) != item.Variant)
-            {
-                // Correcting the variant by hand also changes the standing one; clearing it forgets it.
-                item.Variant = Blank(c.Variant);
-                await VariantMemory.RememberAsync(db, householdId, item.Name, item.Variant, ct);
-            }
+            if (c.Variant is not null) await ApplyVariantAsync(db, householdId, item, c.Variant, c.RememberVariant, ct);
             if (c.Tag is not null) item.Tag = Blank(c.Tag);
 
             if (c.CategoryId is { } categoryId && categoryId != item.CategoryId)

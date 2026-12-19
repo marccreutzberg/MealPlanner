@@ -105,6 +105,11 @@ li {
   line-height: 1.2;
 }
 
+/* Without a price tag the text fills both grid rows, so it stays centred against the tick circle. */
+.text:not(.with-offers) {
+  grid-row: 1 / span 2;
+}
+
 .text.with-offers {
   padding-bottom: 1px;
 }

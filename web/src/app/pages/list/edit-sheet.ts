@@ -121,6 +121,8 @@ export class EditSheet {
       variant: this.variant.trim(),
       tag: this.tag.trim(),
       rememberStore: this.remember,
+      // A brand written by hand is kept for next time, like one chosen among the offers.
+      rememberVariant: true,
     };
     if (this.categoryId !== null && this.categoryId !== item.categoryId) update.categoryId = this.categoryId;
     if (this.storeId === null) update.clearFlag = item.flag !== null;

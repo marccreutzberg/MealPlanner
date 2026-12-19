@@ -50,7 +50,9 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
     [Description("Corrects an item after the fact ('det er rigtigt smør', 'havarti er Castello', 'hamburgerryg er pålæg') " +
                  "and recalculates its offers. Omitted fields stay as they are; an empty string clears quantity, variant " +
                  "or tag. categoryId and storeId come from get_shopping_list. rememberStore makes the item's flagged " +
-                 "store a standing choice for the household ('bleer køber vi altid i Netto').")]
+                 "store a standing choice for the household ('bleer køber vi altid i Netto'). rememberVariant makes a " +
+                 "changed variant the standing one for the item name ('rugbrød: Schulstad'), given whenever the item is " +
+                 "added without a variant; an empty variant with rememberVariant forgets it.")]
     public async Task<ShoppingListViews.ItemDto> UpdateShoppingListItemAsync(
         UpdateItem.Handler handler,
         [Description("Item id from get_shopping_list.")] int itemId,
@@ -62,9 +64,10 @@ public sealed class ShoppingListTools(IHttpContextAccessor http)
         [Description("Flag the item to this store.")] int? storeId = null,
         [Description("Remove the store flag.")] bool clearFlag = false,
         [Description("Remember the flagged store for this item from now on.")] bool rememberStore = false,
+        [Description("Remember a changed variant for this item from now on; an empty variant forgets it.")] bool rememberVariant = false,
         CancellationToken cancellationToken = default) =>
         Unwrap(await handler.HandleAsync(
-            new UpdateItem.Command(itemId, name, quantity, variant, tag, categoryId, storeId, clearFlag, rememberStore),
+            new UpdateItem.Command(itemId, name, quantity, variant, tag, categoryId, storeId, clearFlag, rememberStore, rememberVariant),
             User.GetHouseholdId(), cancellationToken));
 
     [McpServerTool(Name = "get_item_offers", Title = "Offers to choose from for an item", ReadOnly = true, Idempotent = true)]

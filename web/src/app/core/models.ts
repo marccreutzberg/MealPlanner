@@ -113,6 +113,8 @@ export interface ItemUpdate {
   flaggedStoreId?: number;
   clearFlag?: boolean;
   rememberStore?: boolean;
+  /** A changed variant becomes the standing one for the item name; a cleared one is forgotten. */
+  rememberVariant?: boolean;
 }
 
 export interface Suggestion {

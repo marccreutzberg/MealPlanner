@@ -169,12 +169,24 @@ public class ItemOfferChoiceTests : IDisposable
         Assert.Empty(await db.ItemVariantPreferences.ToListAsync(Ct));
     }
 
+    [Fact]
+    public async Task An_offer_that_fits_the_variant_keeps_the_variant_written_by_hand()
+    {
+        await ChooseAsync(item => item.Variant = "naturel");
+
+        await RememberBrandAsync(lidlId); // "MADVÆRKET Skyr naturel" fits "naturel": it stays
+
+        Assert.Equal("naturel", (await GetOffersAsync()).Variant);
+        using var db = testDb.NewContext();
+        Assert.Equal("naturel", (await db.ItemVariantPreferences.SingleAsync(Ct)).Variant);
+    }
+
     private async Task RememberBrandAsync(int offerId)
     {
         using var db = testDb.NewContext();
         var item = await db.ShoppingListItems.SingleAsync(i => i.Id == itemId, Ct);
         var offers = await OfferLookup.LoadAsync(db, householdId, DanishTime.Today(clock), Ct);
-        await ChooseItemOffer.RememberBrandAsync(db, householdId, item, offers.Find(offerId)!, Ct);
+        await ChooseItemOffer.RememberBrandAsync(db, householdId, item, offers.Find(offerId)!, offers, Ct);
         await db.SaveChangesAsync(Ct);
     }
 

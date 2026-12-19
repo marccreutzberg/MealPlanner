@@ -1,6 +1,7 @@
 using MealPlanner.Api.Common.Categories;
 using MealPlanner.Api.Common.Lists;
 using MealPlanner.Api.Domain;
+using MealPlanner.Api.Features.ShoppingList;
 using Microsoft.EntityFrameworkCore;
 
 namespace MealPlanner.Tests.Common;
@@ -39,6 +40,10 @@ public class VariantMemoryTests : IDisposable
     [InlineData("Softkerne- eller græskar-solsikke rugbrød", "Rugbrød", null)]
     [InlineData("Rugbrød fra bageren", "Rugbrød", null)]
     [InlineData("Dr. Oetker dessert, Milka el. Oreo snack", "Skyr", null)]
+    [InlineData("Det Gode rugbrød", "Rugbrød", null)]
+    [InlineData("Økologisk letmælk", "Mælk", null)]
+    [InlineData("Dansk hakket oksekød", "Hakket oksekød", null)]
+    [InlineData("100% juice", "Juice", null)]
     public void Brand_is_the_first_word_of_the_heading(string heading, string itemName, string? brand) =>
         Assert.Equal(brand, VariantMemory.BrandOf(heading, itemName));
 
@@ -73,6 +78,29 @@ public class VariantMemoryTests : IDisposable
         Assert.Null(item.Variant);
         using var db = testDb.NewContext();
         Assert.Empty(await db.ItemVariantPreferences.ToListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("Schulstad", "Schulstad", true, "Kohberg")] // saved unchanged: the standing variant stays
+    [InlineData("Schulstad", "Kohberg", true, "Kohberg")]
+    [InlineData("Schulstad", "", true, null)]               // cleared: forgotten
+    [InlineData("Schulstad", "Kohberg", false, "Kohberg")]  // MCP: the item changes, the standing variant does not
+    public async Task Correcting_the_variant_by_hand_changes_the_standing_one_only_when_asked_and_changed(
+        string before, string after, bool remember, string? remembered)
+    {
+        await RememberAsync("Rugbrød", "Kohberg");
+        var item = await AddAsync(new("Rugbrød", Variant: before));
+
+        using (var db = testDb.NewContext())
+        {
+            var tracked = await db.ShoppingListItems.SingleAsync(i => i.Id == item.Id, Ct);
+            await UpdateItem.ApplyVariantAsync(db, householdId, tracked, after, remember, Ct);
+            await db.SaveChangesAsync(Ct);
+            Assert.Equal(after == "" ? null : after, tracked.Variant);
+        }
+
+        using var check = testDb.NewContext();
+        Assert.Equal(remembered, (await check.ItemVariantPreferences.SingleOrDefaultAsync(Ct))?.Variant);
     }
 
     private async Task RememberAsync(string itemName, string? variant)

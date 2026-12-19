@@ -11,6 +11,13 @@ namespace MealPlanner.Api.Common.Lists;
 /// </summary>
 public static class VariantMemory
 {
+    // Words that open a heading without naming a brand ("Det Gode rugbrød", "Økologisk letmælk").
+    private static readonly HashSet<string> NotBrands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "det", "den", "dansk", "danske", "økologisk", "økologiske", "øko", "frisk", "friske", "hel", "hele", "stor",
+        "store", "alle", "ny", "nye", "ekstra", "ægte", "fersk", "ferske", "frosne", "udvalgte",
+    };
+
     /// <summary>
     /// The brand in an offer heading: its first word ("SCHULSTAD Rugbrød, boller…" → "Schulstad"). Null when the first
     /// word is not a brand: a half word ("Softkerne-"), an abbreviation ("Dr."), or the product itself ("Rugbrød fra
@@ -21,7 +28,8 @@ public static class VariantMemory
         var first = heading.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         if (first is null || first.EndsWith('-')) return null;
         var word = first.TrimEnd(',', '.', ':', ';', '!');
-        if (word.Length < 3 || first.EndsWith('.')) return null;
+        if (word.Length < 3 || first.EndsWith('.') || char.IsDigit(word[0])) return null;
+        if (NotBrands.Contains(word)) return null;
 
         var normalizedWord = IngredientMatcher.Normalize(word);
         var normalizedItem = IngredientMatcher.Normalize(itemName);

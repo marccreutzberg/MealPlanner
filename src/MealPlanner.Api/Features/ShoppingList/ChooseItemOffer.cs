@@ -35,14 +35,18 @@ public static class ChooseItemOffer
 
     /// <summary>
     /// The offer's brand ("SCHULSTAD Rugbrød…" → "Schulstad") becomes the item's variant and the household's standing
-    /// one. An offer without a recognisable brand changes nothing. Does not save.
+    /// one. An offer that already fits the item's variant keeps that variant ("rigtigt smør, ikke smørbar" is not
+    /// swapped for "Lurpak") and remembers it. An offer without a recognisable brand changes nothing. Does not save.
     /// </summary>
     public static async Task RememberBrandAsync(AppDbContext db, int householdId, ShoppingListItem item,
-        OfferLookup.CurrentOffer offer, CancellationToken ct)
+        OfferLookup.CurrentOffer offer, OfferLookup offers, CancellationToken ct)
     {
-        if (VariantMemory.BrandOf(offer.Heading, item.Name) is not { } brand) return;
-        item.Variant = brand;
-        await VariantMemory.RememberAsync(db, householdId, item.Name, brand, ct);
+        var fitsVariant = item.Variant is not null
+            && offers.ForItem(item.IngredientId, item.Name, item.Variant, item.Quantity).Any(o => o.Id == offer.Id);
+        var variant = fitsVariant ? item.Variant : VariantMemory.BrandOf(offer.Heading, item.Name);
+        if (variant is null) return;
+        item.Variant = variant;
+        await VariantMemory.RememberAsync(db, householdId, item.Name, variant, ct);
     }
 
     public sealed class Handler(AppDbContext db, TripService trips, ListNotifier notifier, TimeProvider clock)
@@ -60,7 +64,7 @@ public static class ChooseItemOffer
                 var offer = offers.Find(offerId);
                 if (offer is null) return Error.Invalid($"Offer {offerId} is not valid today in the household's stores");
                 item.SelectOffer(offer.Id, offer.StoreId);
-                if (c.RememberBrand) await RememberBrandAsync(db, householdId, item, offer, ct);
+                if (c.RememberBrand) await RememberBrandAsync(db, householdId, item, offer, offers, ct);
             }
             else if (c.NoOffer)
             {
