@@ -50,6 +50,16 @@ public class ItemStorePreferenceConfiguration : IEntityTypeConfiguration<ItemSto
     }
 }
 
+public class ItemVariantPreferenceConfiguration : IEntityTypeConfiguration<ItemVariantPreference>
+{
+    public void Configure(EntityTypeBuilder<ItemVariantPreference> b)
+    {
+        b.Property(x => x.ItemName).HasMaxLength(200);
+        b.Property(x => x.Variant).HasMaxLength(200);
+        b.HasIndex(x => new { x.HouseholdId, x.ItemName }).IsUnique();
+    }
+}
+
 public class PurchaseHistoryEntryConfiguration : IEntityTypeConfiguration<PurchaseHistoryEntry>
 {
     public void Configure(EntityTypeBuilder<PurchaseHistoryEntry> b)

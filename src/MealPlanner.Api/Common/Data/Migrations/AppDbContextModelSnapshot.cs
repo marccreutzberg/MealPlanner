@@ -327,6 +327,35 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.ToTable("ItemStorePreferences");
                 });
 
+            modelBuilder.Entity("MealPlanner.Api.Domain.ItemVariantPreference", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Variant")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId", "ItemName")
+                        .IsUnique();
+
+                    b.ToTable("ItemVariantPreferences");
+                });
+
             modelBuilder.Entity("MealPlanner.Api.Domain.LocalOffer", b =>
                 {
                     b.Property<int>("Id")
@@ -1328,6 +1357,17 @@ namespace MealPlanner.Api.Common.Data.Migrations
                     b.Navigation("Household");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("MealPlanner.Api.Domain.ItemVariantPreference", b =>
+                {
+                    b.HasOne("MealPlanner.Api.Domain.Household", "Household")
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Household");
                 });
 
             modelBuilder.Entity("MealPlanner.Api.Domain.LocalOffer", b =>

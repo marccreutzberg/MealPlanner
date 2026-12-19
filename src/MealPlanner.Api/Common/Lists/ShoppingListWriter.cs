@@ -36,13 +36,17 @@ public sealed class ShoppingListWriter(AppDbContext db, TimeProvider clock)
         var classifier = await CategoryClassifier.LoadAsync(db, householdId, ct);
         var preferences = (await db.ItemStorePreferences.Where(p => p.HouseholdId == householdId).ToListAsync(ct))
             .ToDictionary(p => p.ItemName, p => p.StoreId);
+        var variants = await VariantMemory.LoadAsync(db, householdId, ct);
         var open = await db.ShoppingListItems.Where(i => i.ShoppingListId == list.Id && !i.IsBought).ToListAsync(ct);
 
         var touched = new List<ShoppingListItem>();
         foreach (var input in items)
         {
             var name = input.Name.Trim();
-            var variant = string.IsNullOrWhiteSpace(input.Variant) ? null : input.Variant.Trim();
+            // No variant given: the household's standing one ("rugbrød: Schulstad").
+            var variant = string.IsNullOrWhiteSpace(input.Variant)
+                ? variants.GetValueOrDefault(IngredientMatcher.Normalize(name))
+                : input.Variant.Trim();
 
             // Resolve the flag first so an unknown store or offer fails before anything is changed.
             int? storeId = null;

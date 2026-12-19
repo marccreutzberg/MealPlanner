@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
     public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
     public DbSet<ItemStorePreference> ItemStorePreferences => Set<ItemStorePreference>();
+    public DbSet<ItemVariantPreference> ItemVariantPreferences => Set<ItemVariantPreference>();
     public DbSet<PurchaseHistoryEntry> PurchaseHistory => Set<PurchaseHistoryEntry>();
     public DbSet<PinnedItem> PinnedItems => Set<PinnedItem>();
     public DbSet<PantryItem> PantryItems => Set<PantryItem>();

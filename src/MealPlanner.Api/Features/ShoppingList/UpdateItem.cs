@@ -50,7 +50,12 @@ public static class UpdateItem
                 if (c.CategoryId is null) item.CategoryId = classification.CategoryId;
             }
             if (c.Quantity is not null) item.Quantity = Blank(c.Quantity);
-            if (c.Variant is not null) item.Variant = Blank(c.Variant);
+            if (c.Variant is not null && Blank(c.Variant) != item.Variant)
+            {
+                // Correcting the variant by hand also changes the standing one; clearing it forgets it.
+                item.Variant = Blank(c.Variant);
+                await VariantMemory.RememberAsync(db, householdId, item.Name, item.Variant, ct);
+            }
             if (c.Tag is not null) item.Tag = Blank(c.Tag);
 
             if (c.CategoryId is { } categoryId && categoryId != item.CategoryId)
