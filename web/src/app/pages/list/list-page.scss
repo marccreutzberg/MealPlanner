@@ -48,8 +48,10 @@ ul {
   padding: 0;
 }
 
+/* Name and details on top, the price tag (its own button) under them, the tick circle to the right of both. */
 li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-height: var(--tap);
   border-top: 1px solid var(--line);
@@ -60,7 +62,8 @@ li {
 }
 
 .check {
-  flex: none;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   align-self: stretch;
   display: grid;
   place-items: center;
@@ -87,9 +90,12 @@ li {
 }
 
 .text {
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: stretch;
   min-width: 0;
   display: grid;
+  align-content: center;
   justify-items: start;
   gap: 1px;
   padding: 5px 0 5px 8px;
@@ -97,6 +103,30 @@ li {
   background: none;
   text-align: left;
   line-height: 1.2;
+}
+
+.text.with-offers {
+  padding-bottom: 1px;
+}
+
+/* The price tag opens the item's offers; the padding makes a finger-sized target without moving the tag. */
+.offers {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  display: flex;
+  padding: 2px 12px 6px 8px;
+  border: 0;
+  background: none;
+}
+
+.offers-chip {
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 .name {

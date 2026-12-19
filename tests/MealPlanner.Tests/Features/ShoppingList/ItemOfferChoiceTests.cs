@@ -133,6 +133,17 @@ public class ItemOfferChoiceTests : IDisposable
     }
 
     [Fact]
+    public async Task List_tells_when_only_other_variants_are_on_offer()
+    {
+        await ChooseAsync(item => item.Variant = "Arla");
+
+        using var db = testDb.NewContext();
+        var listItem = (await ShoppingListViews.LoadAsync(db, householdId, clock, Ct)).Categories.SelectMany(c => c.Items).Single();
+
+        Assert.Equal((0, true), (listItem.OfferCount, listItem.HasOtherVariants));
+    }
+
+    [Fact]
     public async Task Choosing_an_offer_and_remembering_makes_its_brand_the_variant()
     {
         await RememberBrandAsync(lidlId);

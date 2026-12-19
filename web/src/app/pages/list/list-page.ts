@@ -10,6 +10,7 @@ import { ListItem, StapleSuggestion, Store } from '../../core/models';
 import { TranslatePipe, translate } from '../../i18n/t.pipe';
 import { PriceTag } from '../../shared/price-tag';
 import { EditSheet } from './edit-sheet';
+import { OffersSheet } from './offers-sheet';
 import { StapleRow } from './staple-row';
 
 /**
@@ -18,7 +19,7 @@ import { StapleRow } from './staple-row';
  */
 @Component({
   selector: 'app-list-page',
-  imports: [NgTemplateOutlet, TranslatePipe, PriceTag, EditSheet, StapleRow],
+  imports: [NgTemplateOutlet, TranslatePipe, PriceTag, EditSheet, OffersSheet, StapleRow],
   host: { class: 'page' },
   template: `
     <header class="app-bar">
@@ -106,7 +107,7 @@ import { StapleRow } from './staple-row';
     <!-- One row, used both in the list and among the bought items. -->
     <ng-template #row let-item>
       <li [class.bought]="item.isBought">
-        <button class="text" type="button" (click)="editing.set(item)">
+        <button class="text" type="button" [class.with-offers]="hasOffers(item)" (click)="editing.set(item)">
           <span class="name">{{ item.name }}@if (item.variant) {<span class="variant"> {{ item.variant }}</span>}</span>
           <span class="details">
             @if (item.quantity) { <span>{{ item.quantity }}</span> }
@@ -116,12 +117,20 @@ import { StapleRow } from './staple-row';
               </span>
             }
           </span>
-          @if (item.bestOffer && !item.isBought) {
-            <app-price-tag compact [amount]="item.bestOffer.price" [store]="item.bestOffer.store"
-                           [color]="colorOf(item.bestOffer.store)" [lastValidDay]="item.bestOffer.lastValidDay"
-                           [app]="item.bestOffer.appLabel" [buyCount]="item.bestOffer.buyCount" [title]="item.bestOffer.heading" />
-          }
         </button>
+        <!-- The price tag opens the item's offers, its other variants included. -->
+        @if (hasOffers(item)) {
+          <button class="offers" type="button" (click)="choosing.set(item)">
+            <span class="visually-hidden">{{ 'list.showOffers' | t: { name: item.name } }}: </span>
+            @if (item.bestOffer; as offer) {
+              <app-price-tag compact [amount]="offer.price" [store]="offer.store"
+                             [color]="colorOf(offer.store)" [lastValidDay]="offer.lastValidDay"
+                             [app]="offer.appLabel" [buyCount]="offer.buyCount" [title]="offer.heading" />
+            } @else {
+              <span class="offers-chip" aria-hidden="true">{{ 'list.offers' | t }}</span>
+            }
+          </button>
+        }
         <button class="check" type="button" (click)="store.toggleBought(item)"
                 [attr.aria-pressed]="item.isBought"
                 [attr.aria-label]="(item.isBought ? 'list.uncheck' : 'list.check') | t: { name: item.name }">
@@ -131,6 +140,7 @@ import { StapleRow } from './staple-row';
     </ng-template>
 
     <app-edit-sheet [item]="editing()" (closed)="editing.set(null)" />
+    <app-offers-sheet [item]="choosing()" (closed)="choosing.set(null)" />
   `,
   styleUrl: './list-page.scss',
 })
@@ -146,6 +156,12 @@ export class ListPage implements OnInit {
   protected readonly creatingTrip = signal(false);
   protected readonly storeFilter = signal<Store | null>(null);
   protected readonly editing = signal<ListItem | null>(null);
+  protected readonly choosing = signal<ListItem | null>(null);
+
+  /** Something to choose between: an offer shown, more offers, or other variants on offer. */
+  protected hasOffers(item: ListItem): boolean {
+    return !item.isBought && (!!item.bestOffer || item.offerCount > 0 || item.hasOtherVariants);
+  }
 
   /** Still to buy, grouped by category. Ticked items leave this list at once. */
   protected readonly toBuy = computed(() =>

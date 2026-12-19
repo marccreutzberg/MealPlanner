@@ -23,7 +23,10 @@
     "flagPrefix": "Købes i",
     "check": "Marker {name} som købt",
     "uncheck": "Marker {name} som ikke købt",
-    "reconnecting": "Forbindelsen er væk. Prøver igen …"
+    "reconnecting": "Forbindelsen er væk. Prøver igen …",
+    "offers": "Tilbud",
+    "showOffers": "Vis tilbud på {name}",
+    "rememberBrand": "Husk mærket til næste gang"
   },
   "staples": {
     "title": "Plejer I at købe?",
@@ -195,6 +198,7 @@
     "noOffers": "Ingen tilbud på varen i dag.",
     "chooseNoOffer": "Intet tilbud",
     "chooseAutomatic": "Lad appen vælge",
+    "otherVariants": "Andre varianter",
     "moveSection": "Flyt til",
     "current": "nu",
     "noOffer": "intet tilbud",

@@ -29,8 +29,11 @@ public static class ShoppingListViews
 
     public sealed record StoreFlag(int StoreId, string Store, StoreFlagSource Source, DateOnly? LastValidDay);
 
+    /// <param name="HasOtherVariants">Offers fit the item when its variant is left out ("rugbrød Schulstad":
+    /// MADVÆRKET), so there is something to choose between even when <paramref name="OfferCount"/> is 0.</param>
     public sealed record ItemDto(int Id, string Name, string? Quantity, string? Variant, string? Tag, int? CategoryId,
-        string? Ingredient, bool IsBought, StoreFlag? Flag, OfferBadge? BestOffer, int OfferCount, bool IsPinned);
+        string? Ingredient, bool IsBought, StoreFlag? Flag, OfferBadge? BestOffer, int OfferCount, bool IsPinned,
+        bool HasOtherVariants = false);
 
     public sealed record CategoryDto(int Id, string Name, string Color, List<ItemDto> Items);
 
@@ -81,7 +84,9 @@ public static class ShoppingListViews
         return new ItemDto(item.Id, item.Name, item.Quantity, item.Variant, item.Tag, item.CategoryId,
             item.IngredientId is { } ing ? ingredientNames.GetValueOrDefault(ing) : null, item.IsBought, flag,
             best is null ? null : OfferBadge.From(best),
-            candidates.Count, isPinned);
+            candidates.Count, isPinned,
+            !item.IsBought && item.Variant is not null && offers.ForItem(item.IngredientId, item.Name, null, item.Quantity)
+                .Any(o => candidates.All(c => c.Id != o.Id)));
     }
 
     /// <summary>

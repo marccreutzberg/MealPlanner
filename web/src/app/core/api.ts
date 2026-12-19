@@ -52,9 +52,12 @@ export class Api {
     return firstValueFrom(this.http.get<ItemOffers>(`/api/shopping-list/items/${id}/offers`));
   }
 
-  /** An offer id, "intet tilbud" (noOffer) or neither: back to the app's choice. */
-  chooseItemOffer(id: number, offerId: number | null, noOffer = false) {
-    return firstValueFrom(this.http.put<ItemOffers>(`/api/shopping-list/items/${id}/offer`, { offerId, noOffer }));
+  /**
+   * An offer id, "intet tilbud" (noOffer) or neither: back to the app's choice. rememberBrand: the offer's brand
+   * becomes the item's variant, also the next time it is added.
+   */
+  chooseItemOffer(id: number, offerId: number | null, noOffer = false, rememberBrand = false) {
+    return firstValueFrom(this.http.put<ItemOffers>(`/api/shopping-list/items/${id}/offer`, { offerId, noOffer, rememberBrand }));
   }
 
   deleteItem(id: number) {

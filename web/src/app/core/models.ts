@@ -45,6 +45,8 @@ export interface ListItem {
   bestOffer: OfferBadge | null;
   offerCount: number;
   isPinned: boolean;
+  /** Other variants are on offer ("rugbrød Schulstad": MADVÆRKET), also when offerCount is 0. */
+  hasOtherVariants: boolean;
 }
 
 export interface StapleSuggestion {
@@ -216,6 +218,8 @@ export interface ItemOffers {
   choice: 'Automatic' | 'Offer' | 'NoOffer';
   storeId: number | null;
   offers: ItemOffer[];
+  /** Offers the item's variant leaves out ("rugbrød Schulstad": MADVÆRKET); empty without a variant. */
+  otherOffers: ItemOffer[];
 }
 
 export interface TripVisit {
