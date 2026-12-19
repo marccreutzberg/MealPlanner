@@ -18,6 +18,7 @@ public static class ShoppingListModule
         services.AddScoped<GetItemOffers.Handler>();
         services.AddScoped<ChooseItemOffer.Handler>();
         services.AddScoped<RemoveItems.Handler>();
+        services.AddScoped<Learned.Handler>();
         return services;
     }
 
@@ -33,6 +34,7 @@ public static class ShoppingListModule
         GetItemOffers.Map(group);
         ChooseItemOffer.Map(group);
         RemoveItems.Map(group);
+        Learned.Map(group);
         SuggestItems.Map(group);
         app.MapHub<ShoppingListHub>(ShoppingListHub.Path);
         return app;

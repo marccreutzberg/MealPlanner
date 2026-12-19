@@ -11,6 +11,7 @@ public static class OffersModule
         services.AddScoped<FetchOffersJob>();
         services.AddScoped<SearchOffers.Handler>();
         services.AddScoped<MapOffer.Handler>();
+        services.AddScoped<ResetOfferMapping.Handler>();
         services.AddScoped<AddIngredient.Handler>();
         services.AddScoped<ListIngredients.Handler>();
         services.AddScoped<RemoveIngredientWords.Handler>();
@@ -24,6 +25,7 @@ public static class OffersModule
     {
         SearchOffers.Map(app);
         MapOffer.Map(app);
+        ResetOfferMapping.Map(app);
         AddIngredient.Map(app);
         ListIngredients.Map(app);
         RemoveIngredientWords.Map(app);

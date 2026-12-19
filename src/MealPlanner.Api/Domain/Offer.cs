@@ -167,6 +167,13 @@ public partial class Offer
         IsManuallyMapped = true;
     }
 
+    /// <summary>Undoes a person's mapping: the matcher's <paramref name="matchedIngredientIds"/> apply again.</summary>
+    public void ResetToMatched(IReadOnlyCollection<int> matchedIngredientIds)
+    {
+        IsManuallyMapped = false;
+        ReplaceIngredients(matchedIngredientIds);
+    }
+
     private bool ReplaceIngredients(IReadOnlyCollection<int> ingredientIds)
     {
         var current = Ingredients.Select(i => i.IngredientId).ToHashSet();
