@@ -7,4 +7,7 @@ public class Store
     public string Name { get; set; } = "";
     public string TjekDealerId { get; set; } = "";
     public string Color { get; set; } = "";
+
+    /// <summary>False for Thansen and Jem &amp; Fix: their offers are only matched to non-food (toilet paper, batteries).</summary>
+    public bool SellsGroceries { get; set; } = true;
 }

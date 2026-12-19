@@ -14,13 +14,13 @@ public static class OfferRematcher
 
     public static async Task<Result> RematchAllAsync(AppDbContext db, CancellationToken ct)
     {
-        var matcher = await IngredientMatcher.LoadAsync(db, householdId: null, ct);
+        var matcher = await OfferMatcher.LoadAsync(db, ct);
         var offers = await db.Offers
             .Where(o => o.Source == OfferSource.Tjek && !o.IsManuallyMapped)
             .Include(o => o.Ingredients)
             .ToListAsync(ct);
 
-        var changed = offers.Count(o => o.SetMatchedIngredients(matcher.Match(o.Heading, o.Description)));
+        var changed = offers.Count(o => o.SetMatchedIngredients(matcher.Match(o)));
         await db.SaveChangesAsync(ct);
 
         var withIngredient = await db.Offers.CountAsync(o => o.Ingredients.Any(), ct);

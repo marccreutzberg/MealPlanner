@@ -28,6 +28,9 @@ public static class SeedData
         ("Jem & Fix", "6c6bf", "#f07d00"), ("Thansen", "bf85Cg", "#003c7d"),
     ];
 
+    // Toilet paper and batteries, not food: their offers are only matched to non-food (OfferMatcher).
+    private static readonly string[] NonGroceryStores = ["Jem & Fix", "Thansen"];
+
     private const string HomeStore = "REMA 1000";
 
     // Lidl and Coop 365 in Odder are next to each other and count as one stop.
@@ -139,7 +142,10 @@ public static class SeedData
         db.Categories.AddRange(categories);
         var byName = categories.ToDictionary(c => c.Name);
 
-        db.Stores.AddRange(Stores.Select(s => new Store { Name = s.Name, TjekDealerId = s.TjekId, Color = s.Color }));
+        db.Stores.AddRange(Stores.Select(s => new Store
+        {
+            Name = s.Name, TjekDealerId = s.TjekId, Color = s.Color, SellsGroceries = !NonGroceryStores.Contains(s.Name),
+        }));
 
         foreach (var (name, category, keywords, exclusions) in Ingredients)
         {

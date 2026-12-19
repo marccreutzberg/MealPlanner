@@ -1001,6 +1001,9 @@ namespace MealPlanner.Api.Common.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("SellsGroceries")
+                        .HasColumnType("bit");
+
                     b.Property<string>("TjekDealerId")
                         .IsRequired()
                         .HasMaxLength(20)

@@ -29,9 +29,8 @@ public static class ResetOfferMapping
                 return Error.Invalid($"Offer {offerId} is a local offer with a fixed ingredient. " +
                                      "End it and add a new local offer with the right ingredient instead.");
 
-            // Offers are shared, so the shared dictionary decides, like the daily fetch.
-            var matcher = await IngredientMatcher.LoadAsync(db, householdId: null, ct);
-            offer.ResetToMatched(matcher.Match(offer.Heading, offer.Description));
+            var matcher = await OfferMatcher.LoadAsync(db, ct);
+            offer.ResetToMatched(matcher.Match(offer));
             await db.SaveChangesAsync(ct);
 
             var ids = offer.Ingredients.Select(i => i.IngredientId).ToList();
