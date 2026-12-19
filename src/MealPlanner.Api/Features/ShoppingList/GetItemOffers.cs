@@ -38,8 +38,10 @@ public static class GetItemOffers
         bool IsCurrent);
 
     /// <param name="StoreId">The store the item is flagged to, or null when the app chooses.</param>
+    /// <param name="OtherOffers">Offers for the item that its variant leaves out ("rugbrød Schulstad": MADVÆRKET), in
+    /// the same order. Empty when the item has no variant.</param>
     public sealed record Response(int ItemId, string Name, string? Quantity, string? Variant, ChoiceKind Choice,
-        int? StoreId, List<Alternative> Offers);
+        int? StoreId, List<Alternative> Offers, List<Alternative> OtherOffers);
 
     public static void Map(IEndpointRouteBuilder app) =>
         app.MapGet("/api/shopping-list/items/{id:int}/offers", async (int id, ClaimsPrincipal user, Handler handler,
@@ -71,7 +73,13 @@ public static class GetItemOffers
                 : candidates.FirstOrDefault());
         var kind = choice.Offer is not null ? ChoiceKind.Offer : choice.NoOffer ? ChoiceKind.NoOffer : ChoiceKind.Automatic;
 
-        var alternatives = candidates
+        var others = item.Variant is null ? []
+            : offers.ForItem(item.IngredientId, item.Name, null, item.Quantity).Where(o => candidates.All(c => c.Id != o.Id));
+
+        return new Response(item.Id, item.Name, item.Quantity, item.Variant, kind, choice.StoreId,
+            Alternatives(candidates), Alternatives(others));
+
+        List<Alternative> Alternatives(IEnumerable<OfferLookup.CurrentOffer> list) => list
             .OrderBy(o => o.UnitPrice is null)
             .ThenBy(o => o.UnitPrice)
             .ThenBy(o => o.EffectivePrice)
@@ -79,6 +87,5 @@ public static class GetItemOffers
                 o.Description, o.EffectivePrice, o.AppLabel, o.RequiresAppOrMembership, o.BuyCount, o.SizeText,
                 o.UnitPrice, o.UnitPriceUnit, o.FirstValidDay, o.LastValidDay, o.IsEverydayPrice, o.Id == current?.Id))
             .ToList();
-        return new Response(item.Id, item.Name, item.Quantity, item.Variant, kind, choice.StoreId, alternatives);
     }
 }

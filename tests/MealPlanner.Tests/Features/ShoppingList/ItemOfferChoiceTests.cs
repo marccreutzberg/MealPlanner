@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using MealPlanner.Api.Common.Lists;
+using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Common.Tjek;
 using MealPlanner.Api.Common.Trips;
 using MealPlanner.Api.Domain;
@@ -117,6 +118,53 @@ public class ItemOfferChoiceTests : IDisposable
         using var db = testDb.NewContext();
         var list = await ShoppingListViews.LoadAsync(db, householdId, clock, Ct);
         Assert.Null(list.Categories.SelectMany(c => c.Items).Single().BestOffer);
+    }
+
+    [Fact]
+    public async Task Offers_of_other_variants_come_after_those_of_the_items_variant()
+    {
+        Assert.Empty((await GetOffersAsync()).OtherOffers);
+
+        await ChooseAsync(item => item.Variant = "Cheasy");
+        var offers = await GetOffersAsync();
+
+        Assert.Equal(["Coop 365"], offers.Offers.Select(o => o.Store));
+        Assert.Equal(["Lidl", "Løvbjerg"], offers.OtherOffers.Select(o => o.Store));
+    }
+
+    [Fact]
+    public async Task Choosing_an_offer_and_remembering_makes_its_brand_the_variant()
+    {
+        await RememberBrandAsync(lidlId);
+
+        var offers = await GetOffersAsync();
+        Assert.Equal("Madværket", offers.Variant);
+        Assert.Equal(["Lidl"], offers.Offers.Select(o => o.Store));
+        Assert.Equal(["Coop 365", "Løvbjerg"], offers.OtherOffers.Select(o => o.Store));
+        using var db = testDb.NewContext();
+        var preference = await db.ItemVariantPreferences.SingleAsync(Ct);
+        Assert.Equal(("skyr", "Madværket"), (preference.ItemName, preference.Variant));
+    }
+
+    [Fact]
+    public async Task An_offer_without_a_brand_leaves_the_variant_alone()
+    {
+        await ChooseAsync(item => item.Variant = "Cheasy");
+
+        await RememberBrandAsync(cupId); // "Dr. Oetker dessert, …": no brand to remember
+
+        Assert.Equal("Cheasy", (await GetOffersAsync()).Variant);
+        using var db = testDb.NewContext();
+        Assert.Empty(await db.ItemVariantPreferences.ToListAsync(Ct));
+    }
+
+    private async Task RememberBrandAsync(int offerId)
+    {
+        using var db = testDb.NewContext();
+        var item = await db.ShoppingListItems.SingleAsync(i => i.Id == itemId, Ct);
+        var offers = await OfferLookup.LoadAsync(db, householdId, DanishTime.Today(clock), Ct);
+        await ChooseItemOffer.RememberBrandAsync(db, householdId, item, offers.Find(offerId)!, Ct);
+        await db.SaveChangesAsync(Ct);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

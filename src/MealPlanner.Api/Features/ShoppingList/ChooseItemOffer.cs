@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MealPlanner.Api.Common.Auth;
 using MealPlanner.Api.Common.Data;
+using MealPlanner.Api.Common.Lists;
 using MealPlanner.Api.Common.Offers;
 using MealPlanner.Api.Common.Realtime;
 using MealPlanner.Api.Common.Results;
@@ -19,15 +20,30 @@ public static class ChooseItemOffer
 {
     /// <param name="OfferId">The offer to use; any offer valid today in the household's stores.</param>
     /// <param name="NoOffer">"Intet tilbud": stay in the item's store without an offer. Ignored with an offer id.</param>
+    /// <param name="RememberBrand">With an offer: its brand becomes the item's variant and is remembered for the next
+    /// time the item is added ("rugbrød: Schulstad").</param>
     /// <remarks>Neither: back to the automatic choice.</remarks>
-    public sealed record Command(int ItemId, int? OfferId = null, bool NoOffer = false);
+    public sealed record Command(int ItemId, int? OfferId = null, bool NoOffer = false, bool RememberBrand = false);
 
-    public sealed record Body(int? OfferId = null, bool NoOffer = false);
+    public sealed record Body(int? OfferId = null, bool NoOffer = false, bool RememberBrand = false);
 
     public static void Map(IEndpointRouteBuilder app) =>
         app.MapPut("/api/shopping-list/items/{id:int}/offer", async (int id, Body body, ClaimsPrincipal user, Handler handler,
             CancellationToken ct) =>
-            (await handler.HandleAsync(new Command(id, body.OfferId, body.NoOffer), user.GetHouseholdId(), ct)).ToHttpResult());
+            (await handler.HandleAsync(new Command(id, body.OfferId, body.NoOffer, body.RememberBrand), user.GetHouseholdId(), ct))
+                .ToHttpResult());
+
+    /// <summary>
+    /// The offer's brand ("SCHULSTAD Rugbrød…" → "Schulstad") becomes the item's variant and the household's standing
+    /// one. An offer without a recognisable brand changes nothing. Does not save.
+    /// </summary>
+    public static async Task RememberBrandAsync(AppDbContext db, int householdId, ShoppingListItem item,
+        OfferLookup.CurrentOffer offer, CancellationToken ct)
+    {
+        if (VariantMemory.BrandOf(offer.Heading, item.Name) is not { } brand) return;
+        item.Variant = brand;
+        await VariantMemory.RememberAsync(db, householdId, item.Name, brand, ct);
+    }
 
     public sealed class Handler(AppDbContext db, TripService trips, ListNotifier notifier, TimeProvider clock)
     {
@@ -44,6 +60,7 @@ public static class ChooseItemOffer
                 var offer = offers.Find(offerId);
                 if (offer is null) return Error.Invalid($"Offer {offerId} is not valid today in the household's stores");
                 item.SelectOffer(offer.Id, offer.StoreId);
+                if (c.RememberBrand) await RememberBrandAsync(db, householdId, item, offer, ct);
             }
             else if (c.NoOffer)
             {
