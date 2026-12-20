@@ -32,9 +32,7 @@ public static class AddItems
     ];
 
     public static void Map(IEndpointRouteBuilder app) =>
-        app.MapPost("/api/shopping-list/items", async (Command command, ClaimsPrincipal user, Handler handler,
-                CancellationToken ct) =>
-            (await handler.HandleAsync(command, user.GetHouseholdId(), user.GetUserId(), ct)).ToHttpResult());
+        app.MapPost("/api/shopping-list/items", async (Command command, ClaimsPrincipal user, Handler handler,CancellationToken ct) => (await handler.HandleAsync(command, user.GetHouseholdId(), user.GetUserId(), ct)).ToHttpResult());
 
     public sealed class Handler(AppDbContext db, ShoppingListWriter writer, ListNotifier notifier)
     {
