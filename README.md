@@ -281,5 +281,6 @@ Known gaps:
 - Chosen type-ahead corrections are not saved as aliases yet ("hyteost" -> hytteost).
 - The MCP secret-path fallback is only needed if *Request headers* is missing on the private Claude accounts.
 
-Backup is parked: spec section 9 says daily SQL backup copied to Seafile, but Seafile runs on the same NUC,
-so it would not survive losing the machine. Needs an off-site target before it is worth building.
+Backup: the NUC's nightly job *Hjemmeserver backup* (`C:\Scripts\backup`, 03:00) writes a checked
+`BACKUP DATABASE` of `MealPlanner` and copies `appsettings.Production.json` and `web.config` to a USB backup disk.
+Two disks take turns: one is plugged in, the other is kept outside the house. Restore steps are in `C:\Scripts\backup\LÆSMIG.md`.
