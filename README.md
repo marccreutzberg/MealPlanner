@@ -283,4 +283,4 @@ Known gaps:
 
 Backup: the NUC's nightly job *Hjemmeserver backup* (`C:\Scripts\backup`, 03:00) writes a checked
 `BACKUP DATABASE` of `MealPlanner` and copies `appsettings.Production.json` and `web.config` to a USB backup disk.
-Two disks take turns: one is plugged in, the other is kept outside the house. Restore steps are in `C:\Scripts\backup\LÆSMIG.md`.
+The disk stays plugged in; a copy outside the house is planned but not set up yet. Restore steps are in `C:\Scripts\backup\LÆSMIG.md`.

@@ -256,7 +256,7 @@ Alt kører på NUC'en i IIS. Den eneste vej ind udefra er en Cloudflare Tunnel, 
 - **MCP-login:** en API-nøgle pr. bruger i headeren `X-Api-Key`, som Claude-connectoren sender på hvert kald (felt "Request headers" i custom connector). Nøglen gemmes kun som hash og er koblet til bruger og husstand. Nøgler oprettes og tilbagekaldes af Marc. Cloudflare tillader kun Anthropics IP-adresser på `/mcp`. Connectoren oprettes på private Claude-konti, ikke Team-kontoen, hvor alle medlemmer deler én header-nøgle. **Fallback**, hvis header-feltet ikke findes på kontoen: hemmelig sti `/mcp/<lang tilfældig nøgle>` uden login, låst til Anthropics IP-adresser. OAuth (OpenIddict) kommer først med flere husstande.
 - **Hangfire-dashboard:** kun for indloggede brugere og kun via WireGuard.
 - **Hemmeligheder:** connection strings og nøgler i miljøvariabler eller user secrets, aldrig i Git.
-- **Backup:** NUC'ens natlige job *Hjemmeserver backup* tager en kontrolleret SQL-backup af databasen og kopierer opsætningen til en USB-backupdisk. To diske skiftes, så den ene altid ligger uden for huset.
+- **Backup:** NUC'ens natlige job *Hjemmeserver backup* tager en kontrolleret SQL-backup af databasen og kopierer opsætningen til en USB-backupdisk. Disken sidder altid i; en kopi uden for huset er planlagt, men ikke sat op endnu.
 - **Overvågning:** Aspire-dashboard lokalt. Mislykkede jobs synlige i Hangfire. Fejlede Tjek-hentninger logges med antal tilbud pr. kæde, så et ændret API opdages samme dag.
 - **Opdatering:** `dotnet publish` og kopi til IIS bag `app_offline.htm`. EF-migrationer køres ved opstart. App-poolen kører AlwaysRunning, så Hangfire-jobs ikke stopper.
 
